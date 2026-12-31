@@ -107,6 +107,7 @@ def score_product(product, facts, supplier, sfacts, niche, signal, cfg):
     r = parts["rentabilidad"]
     price_status = max((facts[k]["status"] for k in ("sale_price", "supplier_price", "shipping_cost") if k in facts),
                        key=SOFTNESS.get, default="DESCONOCIDO")
+    eco["evidence"] = price_status       # el dato más flojo de los tres precios manda
     if eco["missing"]:
         r.add("Margen de contribución", 60, None, shown="falta " + ", ".join(NAMES[m] for m in eco["missing"]))
         r.add("Contribución por pedido", 40, None)
@@ -183,6 +184,12 @@ def score_product(product, facts, supplier, sfacts, niche, signal, cfg):
         blockers.append(f"el proveedor está en nivel {lvl} y hace falta nivel {APPROVED_LEVEL} (condiciones verificadas)")
     if eco["missing"]:
         blockers.append("no se puede calcular el margen: falta " + ", ".join(NAMES[m] for m in eco["missing"]))
+    seen = (f("sale_price_observations") or {}).get("value_text") or ""
+    thin_price = seen.count("(http") == 1
+    if thin_price:
+        penal("Precio de venta con una sola referencia", 3, "un solo comercio visto con ese precio")
+        total = max(0, round(total - 3, 1))
+        blockers.append("el precio de venta sale de un solo comercio: hay que buscar más referencias")
     losing = not eco["missing"] and eco["contribution"] <= 0
     if losing:
         blockers.append("pierde plata en cada pedido con los costos conocidos")
@@ -194,7 +201,7 @@ def score_product(product, facts, supplier, sfacts, niche, signal, cfg):
         cls = "DESCARTADO"
     elif total >= 70 and not blockers:
         cls = "APROBADO"
-    elif total >= 50 and supplier:
+    elif total >= 50 and supplier and not thin_price:
         cls = "CANDIDATO"
     else:
         cls = "EN OBSERVACION"

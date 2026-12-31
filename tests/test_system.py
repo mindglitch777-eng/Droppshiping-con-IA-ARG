@@ -115,6 +115,11 @@ class ScoringTest(Base):
         self.assertAlmostEqual(e["product_cost"], 10000)
         self.assertAlmostEqual(e["contribution_usd"], e["contribution"] / 1000)
 
+    def test_single_price_reference_is_not_a_candidate(self):
+        see = lambda n: [dict(store="A", price=40, currency="USD", url=fx.URL, accessed="2026-01-01")] * n
+        self.assertEqual(self.score(prod=fx.product(sale_price_observations=see(1)))["classification"], "EN OBSERVACION")
+        self.assertEqual(self.score(prod=fx.product(sale_price_observations=see(2)))["classification"], "CANDIDATO")
+
     def test_bounds(self):
         for p in (fx.product(), dict(id="prd-us-001", name="vacío", market="US")):
             self.assertTrue(0 <= self.score(prod=p)["total"] <= 100)

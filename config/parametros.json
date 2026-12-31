@@ -1,26 +1,104 @@
 {
   "_nota": "Comisiones, impuestos y supuestos por mercado. Cada valor lleva estado y fuente. null = todavía no se sabe: el sistema no calcula rentabilidad si falta la comisión de cobro.",
-  "fx_ars_usd": {"value": null, "status": "DESCONOCIDO"},
+  "fx_ars_usd": {
+    "value": 1655,
+    "status": "CONFIRMADO",
+    "source_url": "https://www.bna.com.ar/",
+    "accessed": "2026-12-31",
+    "note": "Dólar billete Banco Nación, venta, 29/12/2026 17:00"
+  },
   "AR": {
-    "currency": "ARS", "channel": null,
-    "payment_fee_pct": {"value": null, "status": "DESCONOCIDO"},
-    "payment_fee_fixed": {"value": null, "status": "DESCONOCIDO"},
-    "store_fee_pct": {"value": null, "status": "DESCONOCIDO"},
-    "tax_pct": {"value": null, "status": "DESCONOCIDO"},
-    "payout_days": {"value": null, "status": "DESCONOCIDO"},
-    "fixed_monthly": {"value": null, "status": "DESCONOCIDO"},
-    "return_rate": {"value": 4, "status": "HIPOTESIS", "note": "Supuesto de simulación"},
-    "refund_rate": {"value": 2, "status": "HIPOTESIS", "note": "Supuesto de simulación"}
+    "currency": "ARS",
+    "channel": "Tiendanube Inicial con Pago Nube, cobro a 14 días",
+    "payment_fee_pct": {
+      "value": 4.235,
+      "status": "ESTIMACION",
+      "source_url": "https://calculadoraml.com.ar/vender/cuanto-cuesta-tiendanube",
+      "accessed": "2026-12-31",
+      "note": "3,50 % más IVA, tarjeta a 14 días en plan Inicial. Fuente secundaria del 27/09/2026"
+    },
+    "payment_fee_fixed": {
+      "value": 0,
+      "status": "ESTIMACION",
+      "source_url": "https://calculadoraml.com.ar/vender/cuanto-cuesta-tiendanube",
+      "accessed": "2026-12-31",
+      "note": "La fuente no menciona cargo fijo"
+    },
+    "store_fee_pct": {
+      "value": 0,
+      "status": "DECLARACION_PROVEEDOR",
+      "source_url": "https://www.tiendanube.com/planes-y-precios",
+      "accessed": "2026-12-31",
+      "note": "Plan Inicial, obliga a usar Pago Nube y Envío Nube"
+    },
+    "tax_pct": {
+      "value": 5,
+      "status": "ESTIMACION",
+      "source_url": "https://contablix.ar/blog/impuestos-tienda-nube-argentina-2026",
+      "accessed": "2026-12-31",
+      "note": "Ingresos Brutos: tope de retención SIRTAC según padrón y provincia. Validar con contador"
+    },
+    "payout_days": {
+      "value": 14,
+      "status": "ESTIMACION",
+      "source_url": "https://calculadoraml.com.ar/vender/cuanto-cuesta-tiendanube",
+      "accessed": "2026-12-31",
+      "note": "Plazo elegido; más rápido cuesta más comisión"
+    },
+    "fixed_monthly": {
+      "value": 49527.18,
+      "status": "ESTIMACION",
+      "source_url": "https://calim.com.ar/categorias-monotributo/",
+      "accessed": "2026-12-31",
+      "note": "Monotributo A, venta de bienes. Tope anual $12.009.410,45. Fuente secundaria"
+    },
+    "return_rate": {
+      "value": 4,
+      "status": "HIPOTESIS",
+      "note": "Supuesto de simulación"
+    },
+    "refund_rate": {
+      "value": 2,
+      "status": "HIPOTESIS",
+      "note": "Supuesto de simulación"
+    }
   },
   "US": {
-    "currency": "USD", "channel": null,
-    "payment_fee_pct": {"value": null, "status": "DESCONOCIDO"},
-    "payment_fee_fixed": {"value": null, "status": "DESCONOCIDO"},
-    "store_fee_pct": {"value": null, "status": "DESCONOCIDO"},
-    "tax_pct": {"value": null, "status": "DESCONOCIDO"},
-    "payout_days": {"value": null, "status": "DESCONOCIDO"},
-    "fixed_monthly": {"value": null, "status": "DESCONOCIDO"},
-    "return_rate": {"value": 6, "status": "HIPOTESIS", "note": "Supuesto de simulación"},
-    "refund_rate": {"value": 2, "status": "HIPOTESIS", "note": "Supuesto de simulación"}
+    "currency": "USD",
+    "channel": null,
+    "payment_fee_pct": {
+      "value": null,
+      "status": "DESCONOCIDO"
+    },
+    "payment_fee_fixed": {
+      "value": null,
+      "status": "DESCONOCIDO"
+    },
+    "store_fee_pct": {
+      "value": null,
+      "status": "DESCONOCIDO"
+    },
+    "tax_pct": {
+      "value": null,
+      "status": "DESCONOCIDO"
+    },
+    "payout_days": {
+      "value": null,
+      "status": "DESCONOCIDO"
+    },
+    "fixed_monthly": {
+      "value": null,
+      "status": "DESCONOCIDO"
+    },
+    "return_rate": {
+      "value": 6,
+      "status": "HIPOTESIS",
+      "note": "Supuesto de simulación"
+    },
+    "refund_rate": {
+      "value": 2,
+      "status": "HIPOTESIS",
+      "note": "Supuesto de simulación"
+    }
   }
 }

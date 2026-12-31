@@ -11,6 +11,7 @@ from pathlib import Path
 STATUSES = {"CONFIRMADO", "DECLARACION_PROVEEDOR", "ESTIMACION", "HIPOTESIS", "DESCONOCIDO"}
 CORE = {"id", "name", "market", "niche_id", "supplier_id", "product_id", "supplier_ids_alt",
         "verification_level", "verification_evidence"}
+META = {"summary", "type", "verification_status", "products_researched"}   # notas internas de la investigación
 MONEY = {"sale_price", "supplier_price", "shipping_cost"}
 ORDER = [("suppliers", ("suppliers_ar", "suppliers_us")), ("niches", ("niches_ar", "niches_us")),
          ("products", ("products_ar", "products_us")), ("content_signals", ("content_signals",)),
@@ -185,8 +186,10 @@ class Importer:
 
     def facts(self, entity, rec):
         for field, raw in rec.items():
-            if field in CORE:
+            if field in CORE or (field in META and not isinstance(raw, dict)):
                 continue
+            if field == "website" and isinstance(raw, str) and raw.startswith("http"):
+                raw = dict(value=raw, status="CONFIRMADO", source_url=raw, accessed=self.today)
             f = clean_fact(field, raw, self.warn)
             self.con.execute(
                 "INSERT INTO facts VALUES(:entity,:field,:value_num,:value_text,:currency,:level,:days_min,"

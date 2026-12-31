@@ -3,7 +3,7 @@ const $ = (s, r = document) => r.querySelector(s), main = $('#main');
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const link = (u, t) => /^https?:\/\//.test(u || '') ? `<a class="src" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>` : '';
 const nf = (x, d = 0) => x == null || !Number.isFinite(x) ? 'sin dato' : x.toLocaleString('es-AR', {maximumFractionDigits: d, minimumFractionDigits: d});
-const money = (x, c) => x == null ? 'sin dato' : `${c === 'USD' ? 'USD ' : '$ '}${nf(x, c === 'USD' ? 2 : 0)}`;
+const money = (x, c) => x == null ? 'sin dato' : `${x < 0 ? '-' : ''}${c === 'USD' ? 'USD ' : '$ '}${nf(Math.abs(x), c === 'USD' ? 2 : 0)}`;
 const MK = {AR: 'Argentina', US: 'Estados Unidos'};
 const ST = {CONFIRMADO: 'Dato confirmado', DECLARACION_PROVEEDOR: 'Lo dice el proveedor', ESTIMACION: 'Estimación', HIPOTESIS: 'Hipótesis', DESCONOCIDO: 'Desconocido'};
 const STC = {CONFIRMADO: 'e1', DECLARACION_PROVEEDOR: 'e2', ESTIMACION: 'e3', HIPOTESIS: 'e4', DESCONOCIDO: 'e5'};
@@ -30,6 +30,7 @@ const median = a => { a = a.filter(Number.isFinite).sort((x, y) => x - y); retur
 const nicheName = (id, m) => (D.niches.find(n => n.id === id && n.market === m) || D.niches.find(n => n.id === id) || {}).name || id || 'Sin nicho';
 const ranked = () => D.products.filter(p => p.score).sort((a, b) => b.score.total - a.score.total);
 const eco = p => p.score?.detail.economia;
+const SOFT = e => ['ESTIMACION', 'HIPOTESIS'].includes(e.evidence);
 const none = what => `<div class="empty"><h3 style="margin-top:0">Todavía no hay ${what}</h3><p>La investigación está en curso. Acá solo se muestran datos con fuente, así que esta sección queda vacía hasta que lleguen.</p></div>`;
 const bars = (rows, max) => `<div class="bars">${rows.map(r => `<${r.href ? `a href="${esc(r.href)}"` : 'div'} title="${esc(r.tip || '')}"><span>${esc(r.t)}</span><span class="num">${esc(r.shown ?? r.n)}</span><i><u style="width:${Math.max(0, Math.min(100, 100 * r.n / max))}%"></u></i></${r.href ? 'a' : 'div'}>`).join('')}</div>`;
 const tableOf = (head, rows, cls = 'stack') => `<table class="${cls}"><thead><tr>${head.map(h => `<th class="${h[1] || ''}">${esc(h[0])}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td class="${head[i][1] || ''}" data-l="${esc(head[i][0])}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
@@ -97,7 +98,7 @@ V.niches = () => {
 };
 function productRows(list, box) {
   const step = 40, draw = () => { const n = UI.shown || step;
-    box.innerHTML = `<p class="mute">${nf(list.length)} productos</p><ul class="list">${list.slice(0, n).map(p => { const e = eco(p); return `<li><a class="row" href="#${esc(p.id)}"><span class="n">${p.score ? nf(p.score.total) : '–'}</span><span><strong>${esc(p.name)}</strong><small>${MK[p.market]} · ${esc(nicheName(p.niche_id, p.market))} · vende a ${esc(fv(p.facts.sale_price) ?? 'precio sin dato')}${e && !e.missing.length ? ` · deja ${money(e.contribution, e.currency)} (${nf(e.contribution_pct)} %)` : ' · margen sin calcular'}</small>${p.score ? tag(p.score.classification) : ''}</span></a></li>`; }).join('')}</ul>${list.length > n ? '<p><button id="more" style="margin-top:16px">Ver más</button></p>' : ''}`;
+    box.innerHTML = `<p class="mute">${nf(list.length)} productos</p><ul class="list">${list.slice(0, n).map(p => { const e = eco(p); return `<li><a class="row" href="#${esc(p.id)}"><span class="n">${p.score ? nf(p.score.total) : '–'}</span><span><strong>${esc(p.name)}</strong><small>${MK[p.market]} · ${esc(nicheName(p.niche_id, p.market))} · vende a ${esc(fv(p.facts.sale_price) ?? 'precio sin dato')}${e && !e.missing.length ? ` · ${e.contribution < 0 ? 'pierde' : 'deja'} ${money(Math.abs(e.contribution), e.currency)} (${nf(e.contribution_pct)} %${SOFT(e) ? ', estimado' : ''})` : ' · margen sin calcular'}</small>${p.score ? tag(p.score.classification) : ''}</span></a></li>`; }).join('')}</ul>${list.length > n ? '<p><button id="more" style="margin-top:16px">Ver más</button></p>' : ''}`;
     $('#more')?.addEventListener('click', () => { UI.shown = n + step; draw(); }); };
   draw();
 }
@@ -123,7 +124,7 @@ function product(p) {
   ${s.detail.bloqueos.length ? `<div class="panel"><h3>Qué falta para aprobarlo</h3><ul>${s.detail.bloqueos.map(b => `<li>${esc(b)}</li>`).join('')}</ul></div>` : ''}
   <div class="two"><section><h2>De dónde sale el puntaje</h2>${Object.entries(s.detail.componentes).map(([k, c]) => `<details><summary>${COMP[k]}: ${nf(c.puntos, 1)} de ${c.maximo}</summary><ul>${c.senales.map(x => `<li>${esc(x.senal)}: ${x.valor == null ? 'sin dato' : `${nf(100 * x.valor)} %`}${x.dato != null ? ` <small>(${esc(x.dato)})</small>` : ''}${provenance({s: x.estado, a: x.fecha, u: x.fuente})}</li>`).join('')}</ul></details>`).join('')}
   <h3>Penalizaciones</h3><ul>${s.detail.penalizaciones.map(x => `<li>${esc(x.motivo)}: menos ${nf(x.puntos, 1)} <small>(${esc(x.porque)})</small></li>`).join('') || '<li>Ninguna</li>'}</ul></section>
-  <section><h2>Cuenta por pedido</h2>${e.missing.length ? `<p>No se puede calcular. Falta: ${e.missing.map(x => esc(label(x).toLowerCase())).join(', ')}.</p>` : tableOf([['Concepto'], ['Importe', 'num']], breakdown(e, e.currency), '') + `<p style="margin-top:14px"><button id="tocalc">Abrir en la calculadora</button></p>`}</section></div>` : ''}
+  <section><h2>Cuenta por pedido</h2>${e.missing.length ? `<p>No se puede calcular. Falta: ${e.missing.map(x => esc(label(x).toLowerCase())).join(', ')}.</p>` : (SOFT(e) ? '<p class="warn">Margen estimado: al menos uno de los precios (venta, costo o envío) no está confirmado. Mirá la ficha de abajo.</p>' : '') + tableOf([['Concepto'], ['Importe', 'num']], breakdown(e, e.currency), '') + `<p style="margin-top:14px"><button id="tocalc">Abrir en la calculadora</button></p>`}</section></div>` : ''}
   <h2>Ficha con fuentes</h2>${factTable(p.facts)}
   ${Object.keys(p.signal).length ? `<h2>Señales en contenido</h2>${factTable(p.signal)}` : ''}
   ${vids.length ? `<h2>Videos relacionados</h2>${tableOf(vHead, vids.map(videoRow))}` : ''}
@@ -189,7 +190,7 @@ V.profitability = () => {
       const r = Calc.perOrder(Object.fromEntries(CF.map(([k]) => [k, i[k]]))); Object.assign(r, {product_cost: i.product_cost, shipping_cost: i.shipping_cost});
       if (!r.revenue) { res.innerHTML = '<div class="panel"><p>Cargá un precio de venta para ver la cuenta.</p></div>'; wc.innerHTML = ''; return; }
       const miss = ['payment_fee_pct', 'tax_pct', 'payout_days'].filter(k => D.config[UI.c_market][k].value == null && !i[k]);
-      res.innerHTML = `<div class="panel" style="margin-top:0"><p>Te queda por pedido</p><p class="big ${r.contribution > 0 ? 'good' : 'bad'}">${money(r.contribution, c)}</p><p>${nf(r.contribution_pct, 1)} % de la venta. ${r.contribution > 0 ? `Es también lo máximo que podrías gastar para conseguir un cliente sin perder.${i.target_margin_pct ? ` Para ganar ${nf(i.target_margin_pct)} %, el tope baja a ${money(r.target_cac, c)}.` : ''}` : 'Con estos números perdés plata en cada venta.'}</p>${miss.length ? `<p class="warn">Falta el dato investigado de: ${miss.map(k => ({payment_fee_pct: 'comisión de cobro', tax_pct: 'impuestos', payout_days: 'plazo de acreditación'}[k])).join(', ')}. Está en cero.</p>` : ''}</div>
+      res.innerHTML = `<div class="panel first"><p>Te queda por pedido</p><p class="big ${r.contribution > 0 ? 'good' : 'bad'}">${money(r.contribution, c)}</p><p>${nf(r.contribution_pct, 1)} % de la venta. ${r.contribution > 0 ? `Es también lo máximo que podrías gastar para conseguir un cliente sin perder.${i.target_margin_pct ? ` Para ganar ${nf(i.target_margin_pct)} %, el tope baja a ${money(r.target_cac, c)}.` : ''}` : 'Con estos números perdés plata en cada venta.'}</p>${miss.length ? `<p class="warn">Falta el dato investigado de: ${miss.map(k => ({payment_fee_pct: 'comisión de cobro', tax_pct: 'impuestos', payout_days: 'plazo de acreditación'}[k])).join(', ')}. Está en cero.</p>` : ''}</div>
       ${tableOf([['Concepto'], ['Importe', 'num']], [...breakdown(r, c), ['Precio mínimo para no perder', r.break_even_price == null ? 'imposible' : money(r.break_even_price, c)], ['Pedidos por mes para cubrir fijos', r.break_even_orders ?? 'nunca'], ['Ganancia con 100 pedidos por mes', money(r.monthly_profit_per_100, c)]], '')}`;
       const sc = i.product_cost * (1 + i.supplier_fee_pct / 100) + i.shipping_cost, np = r.revenue - r.store_fee - r.payment_fee - r.tax;
       const names = {base: 'Normal', demora: 'Acredita 14 días tarde', estres: 'Todo sale mal'}, base = {sale_price: r.revenue, supplier_cost: sc, net_payout: np, payout_days: i.payout_days, orders_per_day: i.orders_per_day};

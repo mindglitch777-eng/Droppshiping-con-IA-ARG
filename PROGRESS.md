@@ -9,11 +9,12 @@
 - Puntaje de 0 a 100 con penalizaciones y justificación.
 - Panel web con nueve secciones, local y para celular.
 - Automatizaciones de lectura.
+- Investigación de Argentina integrada, con comisiones y tipo de cambio.
 - Tests: `python3 -m unittest`.
 
 ## Pendiente
-- Integrar la investigación de Argentina, Estados Unidos y contenido.
-- Cargar comisiones, impuestos y tipo de cambio en `config/parametros.json`.
+- Integrar la investigación de Estados Unidos y contenido.
+- Cargar comisiones e impuestos de Estados Unidos en `config/parametros.json`.
 - Marcas, informe estratégico y respuestas finales.
 
 ## Fuentes consultadas

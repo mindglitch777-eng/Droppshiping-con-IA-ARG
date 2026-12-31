@@ -26,7 +26,7 @@ def val(f, money=False):
 
 def ranking(con):
     rows = export.table(con, "ranking")
-    return "# Ranking de oportunidades\n\nPuntaje de 0 a 100. El detalle de cada punto está en el dashboard.\n\n" + table(
+    return "# Ranking de oportunidades\n\nPuntaje de 0 a 100. El detalle de cada punto está en el dashboard. Los márgenes son estimados: el costo sale de catálogos públicos y el envío, de tarifas de referencia. Hay que confirmarlos con el proveedor.\n\n" + table(
         ["#", "Producto", "Mercado", "Puntaje", "Clasificación", "Cobertura de datos"],
         [[i, r["name"], MARKETS[r["market"]], r["total"], r["classification"], f"{r['coverage']:.0f} %"]
          for i, r in enumerate(rows, 1)]) + "\n"

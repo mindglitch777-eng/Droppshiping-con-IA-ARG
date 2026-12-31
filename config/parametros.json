@@ -1,5 +1,14 @@
 {
   "_nota": "Comisiones, impuestos y supuestos por mercado. Cada valor lleva estado y fuente. null = todavía no se sabe: el sistema no calcula rentabilidad si falta la comisión de cobro.",
+  "pesos": {
+    "demanda": 20,
+    "viral": 20,
+    "rentabilidad": 20,
+    "proveedor": 15,
+    "competencia": 10,
+    "logistica": 10,
+    "branding": 5
+  },
   "fx_ars_usd": {
     "value": 1655,
     "status": "CONFIRMADO",
@@ -65,14 +74,20 @@
   },
   "US": {
     "currency": "USD",
-    "channel": null,
+    "channel": "Cobro con PayPal desde Argentina (Shopify Payments no admite Argentina); tienda sin definir",
     "payment_fee_pct": {
-      "value": null,
-      "status": "DESCONOCIDO"
+      "value": 5.4,
+      "status": "DECLARACION_PROVEEDOR",
+      "source_url": "https://www.paypal.com/ar/webapps/mpp/merchant-fees",
+      "accessed": "2026-12-31",
+      "note": "Vendedor argentino, comprador del exterior. No incluye el 3,50 % de conversión al recibir en otra moneda o retirar"
     },
     "payment_fee_fixed": {
-      "value": null,
-      "status": "DESCONOCIDO"
+      "value": 0.3,
+      "status": "DECLARACION_PROVEEDOR",
+      "source_url": "https://www.paypal.com/ar/webapps/mpp/merchant-fees",
+      "accessed": "2026-12-31",
+      "note": "Por transacción en USD. Contracargo: USD 10"
     },
     "store_fee_pct": {
       "value": null,

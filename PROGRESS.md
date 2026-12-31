@@ -2,31 +2,44 @@
 
 Última actualización: 2026-12-31
 
+El repositorio es público, así que acá no hay resultados de la investigación: están en el panel y en los archivos privados del proyecto.
+
 ## Completado
-- Base SQLite con estado, fuente y fecha por dato.
-- Importador con validación.
-- Calculadora por pedido y simulación de capital de trabajo (5, 10 y 20 pedidos, tres escenarios).
-- Puntaje de 0 a 100 con penalizaciones y justificación.
-- Panel web con nueve secciones, local y para celular.
-- Automatizaciones de lectura.
-- Investigación de Argentina integrada, con comisiones y tipo de cambio.
-- Tests: `python3 -m unittest`.
+- Auditoría de herramientas, fuentes y APIs: [docs/FUENTES.md](docs/FUENTES.md).
+- Base SQLite con estado, fuente y fecha por dato, e importador con validación.
+- Puntaje de 0 a 100 con pesos editables desde el panel.
+- Calculadora: margen bruto, contribución, ganancia neta, ROAS mínimo, costo máximo por cliente, precio mínimo y punto de equilibrio.
+- Capital de trabajo para 5, 10, 20 y 50 pedidos en tres escenarios.
+- Panel para celular, con riesgos y pendientes.
+- Recolectores independientes: YouTube, Mercado Libre, tendencias de Google, Wikipedia y dólar.
+- Entrada de archivos de YouTube bajados en otro repositorio.
+- Recuperación de la investigación desde un panel exportado.
+- Metodología y hoja de ruta.
 
-## Pendiente
-- Integrar la investigación de Estados Unidos y contenido.
-- Cargar comisiones e impuestos de Estados Unidos en `config/parametros.json`.
-- Marcas, informe estratégico y respuestas finales.
+## En curso
+- Investigación de Estados Unidos y demanda en Argentina.
+- Corrida de YouTube en GitHub Actions.
 
-## Fuentes consultadas
-Cada dato lleva su URL y fecha en `data/*.jsonl`. Se ven en la ficha de cada producto y proveedor.
+## Falta
+- Primera recolección real: los recolectores solo se probaron con respuestas simuladas.
+- Impuestos, plazo de cobro y comisión de tienda en Estados Unidos.
+- Fases 5 a 8. Detalle en [ROADMAP.md](ROADMAP.md).
 
-## Resultados
-Todavía no hay conclusiones: falta investigación por integrar.
+## Problemas
+- El entorno de desarrollo bloquea casi todas las fuentes. Los recolectores corren en GitHub Actions o en una máquina propia.
+- En un repositorio público, los resultados de Actions quedan a la vista: `recolectar.yml` no recolecta mientras lo sea.
+- Mercado Libre pide token hasta para leer tendencias.
+- Shopify Payments no admite Argentina, lo que encarece cobrar en Estados Unidos.
+- El impuesto se modela como un porcentaje único. Lo tiene que validar un contador.
 
-## Problemas encontrados
-- El repositorio es público por decisión del usuario: lleva solo el código. La investigación, los informes y las marcas quedan en el proyecto privado.
-- El impuesto se modela como un porcentaje único. Necesita validación de un contador.
+## Decisiones
+- Se amplió el sistema existente en lugar de rehacerlo con la estructura de carpetas sugerida: un producto con su proveedor, nicho y videos vive en una sola base, sin copias por carpeta.
+- Sin ningún dato de demanda, un producto queda en "Faltan datos": no puede ser candidato ni descartarse por puntaje.
+- Un costo desconocido se avisa y bloquea la aprobación.
+- Los recolectores guardan datos crudos y no puntúan solos. Con YouTube, además, sus políticas lo prohíben.
+- No se automatiza Reddit: el acceso gratuito es para uso no comercial.
 
 ## Próximos pasos
-1. Integrar los datos a medida que llegan.
-2. Revisar qué productos quedan como candidatos y qué falta verificar con sus proveedores.
+1. Traer la primera tanda de YouTube.
+2. Sumar los datos de Estados Unidos y volver a puntuar.
+3. Buscar una segunda señal de demanda para cada candidato.

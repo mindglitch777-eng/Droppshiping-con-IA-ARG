@@ -251,6 +251,11 @@ class Importer:
         for k in VIDEO_FIELDS:
             if k not in ("views", "duration_s"):
                 v[k] = text(v[k])
+        if rec.get("origin") == "youtube_api" and v["views"] is not None:
+            age = (dt.date.fromisoformat(self.today) - dt.date.fromisoformat(rec["accessed"])).days
+            if age >= 30:
+                self.warn("vistas de YouTube con 30 días o más: se ocultan hasta volver a consultarlas")
+                v["views"] = None
         extra = {k: x for k, x in rec.items() if k not in VIDEO_FIELDS}
         self.con.execute(f"INSERT INTO videos VALUES({','.join('?' * 15)})",
                          [*v.values(), json.dumps(extra, ensure_ascii=False)])

@@ -57,7 +57,7 @@ def payload(con, cfg, data_dir):
         niches=[dict(n, facts=facts.get(f"{n['id']}@{n['market']}", {})) for n in rows("SELECT * FROM niches ORDER BY name")],
         videos=[{k: v for k, v in r.items() if k != "extra" and v is not None} for r in rows("SELECT * FROM videos ORDER BY views DESC")],
         ideas=rows("SELECT * FROM content_ideas ORDER BY product_id, n"),
-        issues=rows("SELECT * FROM issues"), config=cfg, scenarios=profit.SCENARIOS, weights=scoring.WEIGHTS,
+        issues=rows("SELECT * FROM issues"), config=cfg, scenarios=profit.SCENARIOS, sizes=profit.SIZES, weights=scoring.weights_of(cfg),
         brands=json.loads(brands.read_text("utf-8")) if brands.exists() else [],
         reports=report_list(data_dir))
 

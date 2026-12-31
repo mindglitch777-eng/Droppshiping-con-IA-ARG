@@ -30,6 +30,10 @@ Este repositorio lleva solo el código. La investigación no se publica: copiá 
 | `proveedores` | Comprueba que los sitios de los proveedores respondan |
 | `nuevos --dias 7` | Lista productos agregados hace poco |
 | `ideas` | Completa hasta 20 ideas de video por producto, marcadas como borrador |
+| `fuentes` | Dice qué fuentes responden desde tu máquina y qué claves faltan |
+| `recolectar` | Consulta YouTube, Mercado Libre, tendencias, Wikipedia y dólar; guarda la respuesta en `data/crudo/` |
+| `youtube archivo` | Suma a `videos.jsonl` un archivo de YouTube bajado en otro lado, por ejemplo en GitHub Actions |
+| `recuperar data.json` | Rehace los `.jsonl` desde un panel exportado |
 | `exportar` | Genera el panel estático y los CSV en `dist/` |
 
 Tests: `python3 -m unittest`
@@ -39,4 +43,7 @@ Tests: `python3 -m unittest`
 - [Arquitectura, puntaje y cuentas](docs/ARQUITECTURA.md)
 - [Automatizaciones](docs/AUTOMATIZACIONES.md)
 - [Formato de los datos](data/CONTRATO.md)
+- [Fuentes de datos, APIs y sus límites](docs/FUENTES.md)
+- [Metodología de investigación](RESEARCH_METHODOLOGY.md)
+- [Hoja de ruta](ROADMAP.md)
 - [Avance](PROGRESS.md)

@@ -25,6 +25,8 @@ Formato: JSONL UTF-8, un objeto por línea. Informes en Markdown, en español.
 
 Agregar campos está bien; renombrarlos no.
 
+Los videos que vienen de la API de YouTube llevan `origin: "youtube_api"` y `accessed`. A los 30 días el importador oculta sus vistas hasta volver a consultarlas.
+
 ## v1.1: agregado opcional para que el scoring sea calculable (frente Sistema)
 Lo de arriba sigue igual. Son campos extra DENTRO del mismo objeto {"value":…}. Si no hay evidencia, no lo pongas: el sistema lo cuenta como dato faltante.
 - "level": entero 1 a 5 = cuánto hay de lo que nombra el campo (5 = muchísimo), siempre apoyado en lo que dice value/note.

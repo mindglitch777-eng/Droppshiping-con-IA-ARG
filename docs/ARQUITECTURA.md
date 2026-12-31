@@ -1,6 +1,8 @@
 # Arquitectura
 
 ```
+adi/fuentes/ → data/crudo/ → (una persona lo lee y lo carga)
+                                   ↓
 data/*.jsonl  →  importer  →  SQLite  →  scoring  →  dashboard, informes, CSV
 config/parametros.json (comisiones, impuestos, tipo de cambio) ─┘
 ```
@@ -10,6 +12,7 @@ config/parametros.json (comisiones, impuestos, tipo de cambio) ─┘
 | `data/` | Investigación original: proveedores, productos, nichos, videos, ideas e informes |
 | `config/` | Comisiones e impuestos por mercado, con estado y fuente. Propuestas de marca |
 | `adi/` | Código: importador, puntaje, rentabilidad, automatizaciones, servidor |
+| `adi/fuentes/` | Un módulo por API. Cada uno funciona solo: si falla o falta la clave, los demás siguen |
 | `dashboard/` | Panel web, sin framework ni compilación |
 | `database/` | Base SQLite. Se regenera con `actualizar`; el historial de precios vive ahí |
 | `reports/` | Informes generados e informe estratégico |
@@ -41,6 +44,8 @@ Cada corrección queda en la tabla `issues` y se ve en el Resumen del panel.
 | Logística | 10 | Plazo máximo (3 a 15 días) y peso del envío en el precio |
 | Marca | 5 | Posibilidad de marca y de ampliar catálogo |
 
+Los pesos se cambian en `config/parametros.json` (`pesos`), o en el panel para probar sin tocar el ranking guardado. Si no suman 100, se ajustan en proporción.
+
 Los rangos entre paréntesis son criterio propio, no un dato de mercado. Se cambian en `adi/scoring.py`.
 
 Penalizaciones: entrega de más de 10 días (3) o 15 (5), proveedor único (3), sin proveedor (8), saturación (3 a 5), devoluciones (1 a 6) y datos flojos o faltantes (hasta 10).
@@ -52,18 +57,22 @@ Si falta parte de un componente, se calcula con lo que hay y paga la penalizaci�
 | Aprobado | 70 o más, margen calculado y proveedor en nivel 4 o más |
 | Candidato | 50 o más, con margen y proveedor |
 | En observación | 35 o más |
-| Faltan datos | No se puede calcular el margen o hay menos de la mitad de las señales |
+| Faltan datos | No hay ningún dato de demanda, no se puede calcular el margen o hay menos de la mitad de las señales |
 | Descartado | Pierde plata, o menos de 35 |
 
 ## Rentabilidad
 
-Contribución = venta − producto − envío − comisiones − impuestos − devoluciones esperadas − reembolsos esperados − otros. No incluye publicidad: por eso coincide con el costo máximo para conseguir un cliente.
+Contribución = venta − producto − envío − comisiones − impuestos − devoluciones esperadas − reembolsos esperados − otros. No incluye publicidad ni costos fijos: por eso coincide con el costo máximo para conseguir un cliente.
+
+Ganancia neta = contribución − publicidad por pedido − costos fijos repartidos entre los pedidos del mes. ROAS mínimo = venta ÷ contribución.
+
+Si falta un costo de mercado (impuestos, comisión de la tienda), la cuenta lo toma como cero, lo avisa en la ficha y el producto no puede quedar aprobado.
 
 Se supone que ante una devolución la comisión de cobro no vuelve y el impuesto sobre la venta sí. El impuesto es un porcentaje único y estimado; lo tiene que validar un contador.
 
 ## Capital de trabajo
 
-Simula la caja día por día. El proveedor cobra al entrar el pedido y la pasarela acredita después. El resultado es el pozo más hondo.
+Simula la caja día por día. El proveedor cobra al entrar el pedido y la pasarela acredita después. El resultado es el pozo más hondo. Se simulan 5, 10, 20 y 50 pedidos.
 
 | Escenario | Cancelaciones | Reembolsos | Demora extra | Retención |
 |---|---|---|---|---|

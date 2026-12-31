@@ -56,7 +56,7 @@ Si falta parte de un componente, se calcula con lo que hay y paga la penalizaci�
 |---|---|
 | Aprobado | 70 o más, margen calculado y proveedor en nivel 4 o más |
 | Candidato | 50 o más, con margen y proveedor |
-| En observación | 35 o más |
+| En observación | 35 o más, o precio de venta en duda: una sola referencia, o un equivalente 15 % más barato |
 | Faltan datos | No hay ningún dato de demanda, no se puede calcular el margen o hay menos de la mitad de las señales |
 | Descartado | Pierde plata, o menos de 35 |
 

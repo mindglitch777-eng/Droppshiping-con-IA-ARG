@@ -15,14 +15,14 @@ El repositorio es público, así que acá no hay resultados de la investigación
 - Entrada de archivos de YouTube bajados en otro repositorio.
 - Recuperación de la investigación desde un panel exportado.
 - Metodología y hoja de ruta.
+- Primera tanda de Argentina, Estados Unidos y YouTube integrada al panel privado.
 
 ## En curso
-- Investigación de Estados Unidos y demanda en Argentina.
-- Corrida de YouTube en GitHub Actions.
+- Costos de proveedor en Estados Unidos y segunda señal de demanda en Argentina.
 
 ## Falta
-- Primera recolección real: los recolectores solo se probaron con respuestas simuladas.
-- Impuestos, plazo de cobro y comisión de tienda en Estados Unidos.
+- Primera corrida real de los recolectores de este repositorio: solo se probaron con respuestas simuladas.
+- Plazo de acreditación de PayPal y costo de proveedor en Estados Unidos: sin eso no hay margen.
 - Fases 5 a 8. Detalle en [ROADMAP.md](ROADMAP.md).
 
 ## Problemas
@@ -35,11 +35,12 @@ El repositorio es público, así que acá no hay resultados de la investigación
 ## Decisiones
 - Se amplió el sistema existente en lugar de rehacerlo con la estructura de carpetas sugerida: un producto con su proveedor, nicho y videos vive en una sola base, sin copias por carpeta.
 - Sin ningún dato de demanda, un producto queda en "Faltan datos": no puede ser candidato ni descartarse por puntaje.
+- Si hay un equivalente 15 % más barato, el producto no puede ser candidato hasta aclararlo.
 - Un costo desconocido se avisa y bloquea la aprobación.
 - Los recolectores guardan datos crudos y no puntúan solos. Con YouTube, además, sus políticas lo prohíben.
 - No se automatiza Reddit: el acceso gratuito es para uso no comercial.
 
 ## Próximos pasos
-1. Traer la primera tanda de YouTube.
-2. Sumar los datos de Estados Unidos y volver a puntuar.
+1. Conseguir costo y despacho por unidad de los productos mejor encaminados.
+2. Comparar con Mercado Libre el precio de todos los que hoy dan ganancia.
 3. Buscar una segunda señal de demanda para cada candidato.

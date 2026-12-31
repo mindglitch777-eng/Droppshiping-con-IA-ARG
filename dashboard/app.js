@@ -10,7 +10,7 @@ const STC = {CONFIRMADO: 'e1', DECLARACION_PROVEEDOR: 'e2', ESTIMACION: 'e3', HI
 const VL = ['', 'No investigado', 'Información encontrada', 'Información confirmada', 'Condiciones verificadas', 'Prueba operativa completada', 'Aprobado para evaluación comercial'];
 const CL = {APROBADO: ['good', '✓ Aprobado'], CANDIDATO: ['warn', '◐ Candidato'], 'EN OBSERVACION': ['neu', '○ En observación'], 'DATOS INSUFICIENTES': ['neu', '… Faltan datos'], DESCARTADO: ['bad', '✕ Descartado']};
 const COMP = {demanda: 'Demanda', viral: 'Potencial viral', rentabilidad: 'Rentabilidad', proveedor: 'Proveedor', competencia: 'Competencia', logistica: 'Logística', branding: 'Marca'};
-const F = {description: 'Descripción', problem: 'Problema que resuelve', sale_price: 'Precio de venta', supplier_price: 'Precio del proveedor', shipping_cost: 'Envío por pedido',
+const F = {description: 'Descripción', problem: 'Problema que resuelve', sale_price: 'Precio de venta', equivalent_price: 'Equivalente más barato', supplier_price: 'Precio del proveedor', shipping_cost: 'Envío por pedido',
   competitors: 'Competidores', demand: 'Demanda', trend: 'Tendencia', trends: 'Tendencias', interest_evidence: 'Evidencia de interés', visual_demo: 'Demostración visual', content_potential: 'Potencial de contenido',
   return_risk: 'Riesgo de devolución', branding: 'Marca propia', website: 'Sitio', warehouse_location: 'Depósito', categories: 'Categorías', catalog: 'Catálogo', costs: 'Costos', min_order: 'Pedido mínimo',
   subscription: 'Suscripción mensual', commissions: 'Comisiones', shipping: 'Envíos', processing_time: 'Procesamiento', delivery_time: 'Entrega', tracking: 'Tracking', packaging: 'Embalaje', white_label: 'Marca blanca',

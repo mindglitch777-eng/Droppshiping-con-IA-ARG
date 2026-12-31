@@ -62,7 +62,7 @@ function verdict(comps, pens, rules, weights) {
   else if (coverage < rules.cobertura_minima || rules.sin_margen || rules.sin_demanda) cls = 'DATOS INSUFICIENTES';
   else if (total < 35) cls = 'DESCARTADO';
   else if (total >= 70 && !rules.bloqueado) cls = 'APROBADO';
-  else if (total >= 50 && !rules.sin_proveedor && !rules.precio_unico) cls = 'CANDIDATO';
+  else if (total >= 50 && !rules.sin_proveedor && !rules.precio_dudoso) cls = 'CANDIDATO';
   return {total, raw, coverage, data, cls};
 }
 globalThis.Calc = {perOrder, workingCapital, verdict};

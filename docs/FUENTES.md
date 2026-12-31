@@ -39,8 +39,9 @@ Los recolectores se probaron con respuestas simuladas, armadas según la documen
 ## Cobros en Estados Unidos
 
 - [Shopify Payments no admite Argentina](https://help.shopify.com/en/manual/payments/shopify-payments/supported-countries): vender a EE. UU. desde acá exige un procesador externo.
-- [PayPal cobra 5,40 % + USD 0,30](https://www.paypal.com/ar/webapps/mpp/merchant-fees) a un vendedor argentino con comprador del exterior, y 3,50 % más al convertir. Es lo que usa la calculadora, sin la conversión.
-- Pendiente: impuesto sobre las ventas en EE. UU., plazo de acreditación y comisión de la tienda.
+- [PayPal cobra 5,40 % + USD 0,30](https://www.paypal.com/ar/webapps/mpp/merchant-fees) a un vendedor argentino con comprador del exterior, y 3,50 % más al retirar a un banco de EE. UU. La calculadora suma los dos.
+- [Shopify Basic](https://www.shopify.com/pricing?section=1): USD 39 por mes más 2 % por venta con cobro externo.
+- Pendiente: plazo de acreditación de PayPal. El impuesto sobre las ventas se toma en cero porque [suele obligar recién desde USD 100.000 por estado](https://taxcloud.com/blog/sales-tax-nexus-by-state/); lo tiene que validar un contador.
 
 ## Cómo conseguir las claves
 

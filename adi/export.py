@@ -10,8 +10,8 @@ from . import db, profit, scoring
 
 DASH = db.ROOT / "dashboard"
 REPORTS = db.ROOT / "reports"
-RESEARCH_REPORTS = [("report_ar.md", "Investigación de Argentina"), ("report_us.md", "Investigación de Estados Unidos"),
-                    ("report_content.md", "Análisis de contenido viral")]
+RESEARCH_REPORTS = [("primeras_oportunidades.md", "Primeras oportunidades"), ("report_ar.md", "Investigación de Argentina"), ("report_us.md", "Investigación de Estados Unidos"),
+                    ("youtube/report_youtube.md", "Qué llama la atención en YouTube"), ("report_content.md", "Análisis de contenido viral")]
 
 
 def load_config():

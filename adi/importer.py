@@ -12,10 +12,10 @@ STATUSES = {"CONFIRMADO", "DECLARACION_PROVEEDOR", "ESTIMACION", "HIPOTESIS", "D
 CORE = {"id", "name", "market", "niche_id", "supplier_id", "product_id", "supplier_ids_alt",
         "verification_level", "verification_evidence"}
 META = {"summary", "type", "verification_status", "products_researched"}   # notas internas de la investigación
-MONEY = {"sale_price", "supplier_price", "shipping_cost"}
+MONEY = {"sale_price", "equivalent_price", "supplier_price", "shipping_cost"}
 ORDER = [("suppliers", ("suppliers_ar", "suppliers_us")), ("niches", ("niches_ar", "niches_us")),
          ("products", ("products_ar", "products_us")), ("content_signals", ("content_signals",)),
-         ("videos", ("videos",)), ("content_ideas", ("content_ideas",))]
+         ("videos", ("videos", "youtube/videos_descubrimiento")), ("content_ideas", ("content_ideas",))]
 VIDEO_FIELDS = ["id", "product_id", "niche_id", "platform", "url", "title", "channel", "views", "published",
                 "duration_s", "format", "hook", "structure", "comment_signals"]
 IDEA_FIELDS = ["product_id", "n", "hook", "development", "demo", "cta", "duration_s", "format", "resources"]
@@ -240,7 +240,13 @@ class Importer:
         self.facts(f"sig:{ref}", rec)
 
     def add_videos(self, rec):
+        if rec.get("contenido_india"):      # la búsqueda "de EE. UU." los trae igual, y su público es otro mercado
+            return
         v = {k: scalar(rec.get(k)) for k in VIDEO_FIELDS}
+        cs = v["comment_signals"]
+        if isinstance(cs, dict) and cs.get("muestra"):
+            v["comment_signals"] = (f"De {cs['muestra']} comentarios, {cs.get('mencionan_compra_o_precio', 0)} mencionan compra o "
+                                    f"precio y {cs.get('mencionan_problema', 0)}, problemas (conteo por palabras, estimado)")
         if not v["id"] or not v["url"]:
             raise ValueError("falta id o url")
         self.exists("videos", "id=?", (v["id"],))
@@ -251,7 +257,7 @@ class Importer:
         for k in VIDEO_FIELDS:
             if k not in ("views", "duration_s"):
                 v[k] = text(v[k])
-        if rec.get("origin") == "youtube_api" and v["views"] is not None:
+        if (rec.get("origin") == "youtube_api" or rec.get("stats_vencen")) and v["views"] is not None:
             age = (dt.date.fromisoformat(self.today) - dt.date.fromisoformat(rec["accessed"])).days
             if age >= 30:
                 self.warn("vistas de YouTube con 30 días o más: se ocultan hasta volver a consultarlas")

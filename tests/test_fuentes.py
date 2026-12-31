@@ -95,6 +95,18 @@ class Fuentes(unittest.TestCase):
             self.assertEqual([tuple(x) for x in rows], [("vid-0007", views, "gancho a mano", 65), ("vid-0008", views, None, 65)])
             con.close()
 
+    def test_discovery_videos(self):
+        (self.dir / "youtube").mkdir()
+        v = lambda i, **k: json.dumps(dict(id=f"vid-{i}", url="https://y/" + str(i), views=5, accessed="2026-01-01", stats_vencen="2026-01-31",
+                                           comment_signals=dict(muestra=9, mencionan_compra_o_precio=2), **k))
+        (self.dir / "youtube/videos_descubrimiento.jsonl").write_text(v(1) + "\n" + v(2, contenido_india=True))
+        con = db.connect(":memory:")
+        self.addCleanup(con.close)
+        Importer(con, self.dir, "2026-01-02").run()
+        rows = con.execute("SELECT id, views, comment_signals FROM videos").fetchall()
+        self.assertEqual([r["id"] for r in rows], ["vid-1"])
+        self.assertIn("De 9 comentarios, 2 mencionan compra", rows[0]["comment_signals"])
+
     def test_youtube_files_expire(self):
         d = self.dir / "crudo"
         d.mkdir()
@@ -136,6 +148,15 @@ class Sistema(unittest.TestCase):
         _, s, _ = self.load(self.dir)
         self.assertEqual(s["prd-us-002"]["classification"], "DATOS INSUFICIENTES")
         self.assertIn("no hay ningún dato de demanda", s["prd-us-002"]["detail"]["bloqueos"])
+
+    def test_cheaper_equivalent_puts_the_price_in_doubt(self):
+        for price, status in ((38, None), (12, "EN OBSERVACION")):
+            fx.write(self.dir, products_us=[fx.product(equivalent_price=fx.f(price, currency="USD"))],
+                     suppliers_us=[fx.supplier(level=4, verification_evidence="mail")])
+            _, s, _ = self.load(self.dir)
+            r = s["prd-us-001"]
+            self.assertEqual(r["classification"], status or "APROBADO")
+            self.assertEqual(any("equivalente" in b for b in r["detail"]["bloqueos"]), bool(status))
 
     def test_unknown_costs_are_announced(self):
         cfg = fx.cfg()

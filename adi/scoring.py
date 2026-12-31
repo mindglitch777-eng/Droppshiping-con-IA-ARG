@@ -15,6 +15,7 @@ SOFTNESS = dict(CONFIRMADO=0, DECLARACION_PROVEEDOR=.1, ESTIMACION=.4, HIPOTESIS
 DATA_PENALTY_MAX = 10
 APPROVED_LEVEL = 4
 MIN_COVERAGE = 50
+PRICE_GAP = .85        # un equivalente por debajo de este porcentaje del precio de venta lo pone en duda
 NAMES = dict(sale_price="precio de venta", supplier_price="precio del proveedor", shipping_cost="costo de envío",
              payment_fee_pct="comisión de cobro",
              payment_fee_fixed="cargo fijo de cobro", store_fee_pct="comisión de la tienda", tax_pct="impuestos",
@@ -57,16 +58,18 @@ def param(cfg, market, key):
     return v.get("value"), v.get("status", "DESCONOCIDO")
 
 
+def to_market(f, cur, fx):
+    v = f.get("value_num")
+    return v if v is None or f.get("currency") == cur else None if not fx else (v * fx if cur == "ARS" else v / fx)
+
+
 def economics(facts, market, cfg):
     """Cuenta por pedido con los precios investigados y los parámetros del mercado."""
     cur = cfg[market]["currency"]
     fx = (cfg.get("fx_ars_usd") or {}).get("value")
     missing, values, zeroed = [], {}, []
     for field in ("sale_price", "supplier_price", "shipping_cost"):
-        f = facts.get(field) or {}
-        v = f.get("value_num")
-        if v is not None and f.get("currency") != cur:
-            v = None if not fx else (v * fx if cur == "ARS" else v / fx)
+        v = to_market(facts.get(field) or {}, cur, fx)
         if v is None:
             missing.append(field)
         values[field] = v
@@ -82,8 +85,12 @@ def economics(facts, market, cfg):
         kw[k] = v or 0
     if missing:
         return dict(missing=missing, currency=cur)
-    r = profit.per_order(sale_price=values["sale_price"], product_cost=values["supplier_price"],
-                         shipping_cost=values["shipping_cost"], return_shipping=values["shipping_cost"], **kw)
+    kw.update(product_cost=values["supplier_price"], shipping_cost=values["shipping_cost"],
+              return_shipping=values["shipping_cost"])
+    r = profit.per_order(sale_price=values["sale_price"], **kw)
+    low = to_market(facts.get("equivalent_price") or {}, cur, fx)
+    if low and low < values["sale_price"] * PRICE_GAP:
+        r["equivalente"] = dict(precio=low, contribution=profit.per_order(sale_price=low, **kw)["contribution"])
     r.update(currency=cur, missing=[], zeroed=zeroed, sale_price=values["sale_price"], product_cost=values["supplier_price"],
              shipping_cost=values["shipping_cost"],
              contribution_usd=r["contribution"] if cur == "USD" else (r["contribution"] / fx if fx else None))
@@ -191,11 +198,15 @@ def score_product(product, facts, supplier, sfacts, niche, signal, cfg):
     if thin_price:
         penal("Precio de venta con una sola referencia", 3, "un solo comercio visto con ese precio")
         blockers.append("el precio de venta sale de un solo comercio: hay que buscar más referencias")
+    rival = eco.get("equivalente")
+    if rival:
+        blockers.append(f"hay un equivalente a {eco['currency']} {rival['precio']:,.0f}: a ese precio la contribución sería "
+                        f"{eco['currency']} {rival['contribution']:,.0f}".replace(",", "."))
     losing = not eco["missing"] and eco["contribution"] <= 0
     if losing:
         blockers.append("pierde plata en cada pedido con los costos conocidos")
     rules = dict(pierde_plata=losing, sin_margen=bool(eco["missing"]), sin_demanda="demanda" in missing,
-                 sin_proveedor=not supplier, precio_unico=thin_price, bloqueado=bool(blockers),
+                 sin_proveedor=not supplier, precio_dudoso=thin_price or bool(rival), bloqueado=bool(blockers),
                  cobertura_minima=MIN_COVERAGE, penal_datos_max=DATA_PENALTY_MAX)
     v = verdict(detail, pen, rules, weights)
     fixed = list(pen)
@@ -228,7 +239,7 @@ def verdict(comps, pens, rules, weights):
         cls = "DESCARTADO"
     elif total >= 70 and not rules["bloqueado"]:
         cls = "APROBADO"
-    elif total >= 50 and not rules["sin_proveedor"] and not rules["precio_unico"]:
+    elif total >= 50 and not rules["sin_proveedor"] and not rules["precio_dudoso"]:
         cls = "CANDIDATO"
     else:
         cls = "EN OBSERVACION"

@@ -23,7 +23,7 @@ Cada dato lleva su URL y fecha en `data/*.jsonl`. Se ven en la ficha de cada pro
 Todavía no hay conclusiones: falta investigación por integrar.
 
 ## Problemas encontrados
-- El repositorio es público. La investigación queda afuera hasta definir si pasa a privado.
+- El repositorio es público por decisión del usuario: lleva solo el código. La investigación, los informes y las marcas quedan en el proyecto privado.
 - El impuesto se modela como un porcentaje único. Necesita validación de un contador.
 
 ## Próximos pasos

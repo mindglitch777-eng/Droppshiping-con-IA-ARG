@@ -17,6 +17,8 @@ Abrí http://localhost:8000.
 
 En Android: instalá Termux desde F-Droid, corré `pkg install python git`, cloná el repositorio y usá los mismos comandos.
 
+Este repositorio lleva solo el código. La investigación no se publica: copiá tus archivos `.jsonl` en `data/`, con el formato de [CONTRATO.md](data/CONTRATO.md), antes de correr `actualizar`.
+
 ## Comandos
 
 | Comando | Qué hace |

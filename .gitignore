@@ -3,3 +3,9 @@ __pycache__/
 database/*.db*
 dist/
 .env
+
+# El repositorio es público: la investigación y la estrategia no se suben
+data/*
+!data/CONTRATO.md
+reports/
+config/marcas.json

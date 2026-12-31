@@ -67,7 +67,7 @@ const V = {};
 V.overview = () => {
   const r = ranked(), top = r[0], cnt = c => r.filter(p => p.score.classification === c).length;
   const bad = D.issues.filter(i => i.severity === 'error');
-  main.innerHTML = `<h1>${top && top.score.classification !== 'DATOS INSUFICIENTES' ? (D.headline ? esc(D.headline) : `${esc(top.name)} encabeza el ranking con ${nf(top.score.total, 1)} puntos`) : 'La investigación está en curso'}</h1>
+  main.innerHTML = `<h1>${top && top.score.classification !== 'DATOS INSUFICIENTES' ? (D.headline ? esc(D.headline) : cnt('APROBADO') ? `${esc(top.name)} encabeza el ranking con ${nf(top.score.total, 1)} puntos` : 'Todavía no hay un producto para elegir') : 'La investigación está en curso'}</h1>
   <p class="lead">${top ? `${cnt('APROBADO') ? `${cnt('APROBADO')} productos aprobados.` : 'Ningún producto está aprobado todavía: para eso hay que verificar condiciones directamente con el proveedor.'}` : 'El panel se llena solo a medida que entran datos con fuente. Nada de lo que ves acá es de ejemplo.'}</p>
   <div class="figs">${[[D.products.length, 'productos investigados'], [D.suppliers.length, 'proveedores'], [new Set(D.niches.map(n => n.id)).size, 'nichos'], [D.videos.length, 'videos analizados'], [cnt('CANDIDATO') + cnt('APROBADO'), 'candidatos o aprobados']].map(([n, t]) => `<div><b>${nf(n)}</b><span>${t}</span></div>`).join('')}</div>
   <div class="two"><section>${r.length ? `<h2>Los diez mejores puntajes</h2>${bars(r.slice(0, 10).map(p => ({t: `${p.name} (${p.market === 'AR' ? 'Argentina' : 'EE. UU.'})`, n: p.score.total, shown: nf(p.score.total, 1), href: '#' + p.id})), 100)}` : none('productos')}</section>

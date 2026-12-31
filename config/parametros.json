@@ -1,0 +1,26 @@
+{
+  "_nota": "Comisiones, impuestos y supuestos por mercado. Cada valor lleva estado y fuente. null = todavía no se sabe: el sistema no calcula rentabilidad si falta la comisión de cobro.",
+  "fx_ars_usd": {"value": null, "status": "DESCONOCIDO"},
+  "AR": {
+    "currency": "ARS", "channel": null,
+    "payment_fee_pct": {"value": null, "status": "DESCONOCIDO"},
+    "payment_fee_fixed": {"value": null, "status": "DESCONOCIDO"},
+    "store_fee_pct": {"value": null, "status": "DESCONOCIDO"},
+    "tax_pct": {"value": null, "status": "DESCONOCIDO"},
+    "payout_days": {"value": null, "status": "DESCONOCIDO"},
+    "fixed_monthly": {"value": null, "status": "DESCONOCIDO"},
+    "return_rate": {"value": 4, "status": "HIPOTESIS", "note": "Supuesto de simulación"},
+    "refund_rate": {"value": 2, "status": "HIPOTESIS", "note": "Supuesto de simulación"}
+  },
+  "US": {
+    "currency": "USD", "channel": null,
+    "payment_fee_pct": {"value": null, "status": "DESCONOCIDO"},
+    "payment_fee_fixed": {"value": null, "status": "DESCONOCIDO"},
+    "store_fee_pct": {"value": null, "status": "DESCONOCIDO"},
+    "tax_pct": {"value": null, "status": "DESCONOCIDO"},
+    "payout_days": {"value": null, "status": "DESCONOCIDO"},
+    "fixed_monthly": {"value": null, "status": "DESCONOCIDO"},
+    "return_rate": {"value": 6, "status": "HIPOTESIS", "note": "Supuesto de simulación"},
+    "refund_rate": {"value": 2, "status": "HIPOTESIS", "note": "Supuesto de simulación"}
+  }
+}

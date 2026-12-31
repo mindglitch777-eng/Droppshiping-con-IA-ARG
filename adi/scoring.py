@@ -1,0 +1,222 @@
+"""Puntaje de 0 a 100 por producto, con la justificación de cada punto.
+
+Reglas de honestidad:
+- Un componente sin ningún dato vale 0 y se lista como faltante. Nunca se rellena con un promedio.
+- Evidencia floja (estimación, hipótesis) suma, pero paga penalización por calidad de datos.
+- APROBADO exige proveedor con condiciones verificadas (nivel 4). Leer su web da como máximo nivel 2.
+"""
+import json
+
+from . import profit
+
+WEIGHTS = dict(demanda=20, viral=20, rentabilidad=20, proveedor=15, competencia=10, logistica=10, branding=5)
+SOFTNESS = dict(CONFIRMADO=0, DECLARACION_PROVEEDOR=.1, ESTIMACION=.4, HIPOTESIS=.7, DESCONOCIDO=1)
+DATA_PENALTY_MAX = 10
+APPROVED_LEVEL = 4
+MIN_COVERAGE = 50
+NAMES = dict(sale_price="precio de venta", supplier_price="precio del proveedor", shipping_cost="costo de envío",
+             payment_fee_pct="comisión de cobro")
+
+
+def ramp(x, zero, one):
+    """0 en `zero`, 1 en `one`, lineal en el medio. Sirve también decreciente."""
+    return max(0.0, min(1.0, (x - zero) / (one - zero)))
+
+
+class Signals:
+    """Junta señales (peso, valor 0-1, estado, texto) de un componente."""
+
+    def __init__(self):
+        self.items = []
+
+    def add(self, label, weight, value, fact=None, shown=None, status=None):
+        status = status or (fact or {}).get("status") or "DESCONOCIDO"
+        if value is None:
+            status = "DESCONOCIDO"
+        self.items.append(dict(senal=label, peso=weight, valor=value, estado=status, dato=shown,
+                               fuente=(fact or {}).get("source_url"), fecha=(fact or {}).get("accessed")))
+
+    def level(self, label, weight, fact, invert=False, factor=1):
+        lvl = (fact or {}).get("level")
+        v = None if lvl is None else ((5 - lvl if invert else lvl - 1) / 4) * factor
+        self.add(label, weight, v, fact, None if lvl is None else f"nivel {lvl} de 5")
+
+    def result(self):
+        known = [i for i in self.items if i["valor"] is not None]
+        w = sum(i["peso"] for i in known)
+        total = sum(i["peso"] for i in self.items)
+        soft = sum(i["peso"] * SOFTNESS[i["estado"]] for i in self.items) / total
+        return (sum(i["peso"] * i["valor"] for i in known) / w if w else None, w / total, soft)
+
+
+def param(cfg, market, key):
+    v = (cfg.get(market) or {}).get(key) or {}
+    return v.get("value"), v.get("status", "DESCONOCIDO")
+
+
+def economics(facts, market, cfg):
+    """Cuenta por pedido con los precios investigados y los parámetros del mercado."""
+    cur = cfg[market]["currency"]
+    fx = (cfg.get("fx_ars_usd") or {}).get("value")
+    missing, values = [], {}
+    for field in ("sale_price", "supplier_price", "shipping_cost"):
+        f = facts.get(field) or {}
+        v = f.get("value_num")
+        if v is not None and f.get("currency") != cur:
+            v = None if not fx else (v * fx if cur == "ARS" else v / fx)
+        if v is None:
+            missing.append(field)
+        values[field] = v
+    if values["sale_price"] == 0:
+        missing.append("sale_price")
+    kw = {}
+    for k in ("payment_fee_pct", "payment_fee_fixed", "store_fee_pct", "tax_pct", "return_rate", "refund_rate"):
+        v, _ = param(cfg, market, k)
+        if v is None and k == "payment_fee_pct":
+            missing.append(k)
+        kw[k] = v or 0
+    if missing:
+        return dict(missing=missing, currency=cur)
+    r = profit.per_order(sale_price=values["sale_price"], product_cost=values["supplier_price"],
+                         shipping_cost=values["shipping_cost"], return_shipping=values["shipping_cost"], **kw)
+    r.update(currency=cur, missing=[], sale_price=values["sale_price"], product_cost=values["supplier_price"],
+             shipping_cost=values["shipping_cost"],
+             contribution_usd=r["contribution"] if cur == "USD" else (r["contribution"] / fx if fx else None))
+    return r
+
+
+def score_product(product, facts, supplier, sfacts, niche, signal, cfg):
+    """product/supplier: filas; el resto, dicts de facts. Devuelve total, clasificación y detalle."""
+    parts = {k: Signals() for k in WEIGHTS}
+    f, n, s = facts.get, niche.get, sfacts.get
+
+    d = parts["demanda"]
+    if (f("demand") or {}).get("level") is not None or n("demand") is None:
+        d.level("Demanda del producto", 60, f("demand"))
+    else:
+        d.level("Demanda heredada del nicho (vale 70 %)", 60, n("demand"), factor=.7)
+    d.level("Tendencia", 20, f("trend") if (f("trend") or {}).get("level") else n("trends"))
+    d.level("Intención de compra en contenido", 20, signal.get("purchase_intent"))
+
+    v = parts["viral"]
+    v.level("Potencial de contenido", 40, f("content_potential"))
+    v.level("Demostración visual", 30, f("visual_demo"))
+    v.level("Señal de demanda en videos", 30, signal.get("demand_signal"))
+
+    eco = economics(facts, product["market"], cfg)
+    r = parts["rentabilidad"]
+    price_status = max((facts[k]["status"] for k in ("sale_price", "supplier_price", "shipping_cost") if k in facts),
+                       key=SOFTNESS.get, default="DESCONOCIDO")
+    if eco["missing"]:
+        r.add("Margen de contribución", 60, None, shown="falta " + ", ".join(NAMES[m] for m in eco["missing"]))
+        r.add("Contribución por pedido", 40, None)
+    else:
+        r.add("Margen de contribución (0 en 5 %, máximo en 35 %)", 60, ramp(eco["contribution_pct"], 5, 35),
+              facts["supplier_price"], f"{eco['contribution_pct']:.1f} %", price_status)
+        usd = eco["contribution_usd"]
+        r.add("Contribución por pedido (0 en USD 2, máximo en USD 15)", 40, None if usd is None else ramp(usd, 2, 15),
+              facts["supplier_price"], None if usd is None else f"USD {usd:.2f}", price_status)
+
+    p = parts["proveedor"]
+    lvl = supplier["verification_level"] if supplier else None
+    p.add("Nivel de verificación", 40, None if lvl is None else (lvl - 1) / 5, shown=lvl and f"nivel {lvl} de 6",
+          status="CONFIRMADO")
+    for field, label, w in (("tracking", "Tracking", 15), ("returns", "Política de devoluciones", 15)):
+        x = s(field) or {}
+        val = x["flag"] if x.get("flag") is not None else (.5 if x.get("value_text") else None)
+        p.add(label, w, val, x, x.get("value_text"))
+    mo = s("min_order") or {}
+    p.add("Pedido mínimo de una unidad", 30, None if mo.get("value_num") is None else ramp(mo["value_num"], 10, 1),
+          mo, mo.get("value_text"))
+
+    c = parts["competencia"]
+    c.level("Competidores (menos es mejor)", 60, f("competitors"), invert=True)
+    c.level("Saturación del nicho (menos es mejor)", 40, n("saturation") or n("competition"), invert=True)
+
+    g = parts["logistica"]
+    dt = s("delivery_time") or {}
+    days = dt.get("days_max") if dt.get("days_max") is not None else dt.get("days_min")
+    g.add("Plazo de entrega (máximo en 3 días, 0 en 15)", 60, None if days is None else ramp(days, 15, 3), dt,
+          None if days is None else f"hasta {days:g} días")
+    ratio = None if eco["missing"] else 100 * eco["shipping_cost"] / eco["sale_price"]
+    g.add("Peso del envío en el precio (máximo en 5 %, 0 en 40 %)", 40, None if ratio is None else ramp(ratio, 40, 5),
+          f("shipping_cost"), None if ratio is None else f"{ratio:.0f} %")
+
+    b = parts["branding"]
+    b.level("Posibilidad de marca", 60, f("branding"))
+    b.level("Ampliación de catálogo", 40, n("expansion"))
+
+    detail, raw, coverage, softness, missing = {}, 0, 0, 0, []
+    for k, w in WEIGHTS.items():
+        val, cov, soft = parts[k].result()
+        pts = w * (val or 0)
+        raw += pts
+        coverage += w * cov
+        softness += w * soft
+        if val is None:
+            missing.append(k)
+        detail[k] = dict(puntos=round(pts, 1), maximo=w, senales=parts[k].items)
+
+    pen = []
+    def penal(name, pts, why):
+        pen.append(dict(motivo=name, puntos=pts, porque=why))
+    if days is not None and days > 10:
+        penal("Riesgo logístico", 5 if days > 15 else 3, f"entrega de hasta {days:g} días")
+    if not product["supplier_id"]:
+        penal("Sin proveedor identificado", 8, "nadie puede despachar el producto todavía")
+    elif not json.loads(product["supplier_ids_alt"] or "[]"):
+        penal("Dependencia de un proveedor", 3, "no hay alternativa registrada")
+    for fact, table, name in ((n("saturation"), {4: 3, 5: 5}, "Saturación"),
+                              (f("return_risk"), {3: 1, 4: 4, 5: 6}, "Devoluciones")):
+        l = (fact or {}).get("level")
+        if l in table:
+            penal(name, table[l], f"nivel {l} de 5")
+    data_pen = round(DATA_PENALTY_MAX * softness / 100, 1)
+    if data_pen:
+        penal("Falta de datos o evidencia floja", data_pen, f"cobertura de señales {coverage:.0f} %")
+    total = max(0, round(raw - sum(x["puntos"] for x in pen), 1))
+
+    blockers = []
+    if not supplier:
+        blockers.append("el proveedor todavía no está cargado" if product["supplier_id"] else "no tiene proveedor identificado")
+    elif lvl < APPROVED_LEVEL:
+        blockers.append(f"el proveedor está en nivel {lvl} y hace falta nivel {APPROVED_LEVEL} (condiciones verificadas)")
+    if eco["missing"]:
+        blockers.append("no se puede calcular el margen: falta " + ", ".join(NAMES[m] for m in eco["missing"]))
+    losing = not eco["missing"] and eco["contribution"] <= 0
+    if losing:
+        blockers.append("pierde plata en cada pedido con los costos conocidos")
+    if losing:
+        cls = "DESCARTADO"
+    elif coverage < MIN_COVERAGE or eco["missing"]:
+        cls = "DATOS INSUFICIENTES"      # no es malo: todavía no se puede juzgar
+    elif total < 35:
+        cls = "DESCARTADO"
+    elif total >= 70 and not blockers:
+        cls = "APROBADO"
+    elif total >= 50 and supplier:
+        cls = "CANDIDATO"
+    else:
+        cls = "EN OBSERVACION"
+    return dict(total=total, raw=round(raw, 1), classification=cls, coverage=round(coverage, 1),
+                detail=dict(componentes=detail, penalizaciones=pen, bloqueos=blockers, faltantes=missing,
+                            economia={k: x for k, x in eco.items()}))
+
+
+def run(con, cfg):
+    facts = {}
+    for r in con.execute("SELECT * FROM facts"):
+        facts.setdefault(r["entity"], {})[r["field"]] = dict(r)
+    sup = {r["id"]: dict(r) for r in con.execute("SELECT * FROM suppliers")}
+    out = []
+    for p in map(dict, con.execute("SELECT * FROM products")):
+        sig = facts.get(f"sig:{p['id']}") or {}
+        r = score_product(p, facts.get(p["id"], {}), sup.get(p["supplier_id"]), facts.get(p["supplier_id"], {}),
+                          facts.get(f"{p['niche_id']}@{p['market']}", {}), sig, cfg)
+        out.append((p["id"], r))
+    with con:
+        con.execute("DELETE FROM scores")
+        con.executemany("INSERT INTO scores VALUES(?,?,?,?,?,?)",
+                        [(i, r["total"], r["raw"], r["classification"], r["coverage"],
+                          json.dumps(r["detail"], ensure_ascii=False)) for i, r in out])
+    return sorted(out, key=lambda x: -x[1]["total"])

@@ -3,7 +3,7 @@ const $ = (s, r = document) => r.querySelector(s), main = $('#main');
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const link = (u, t) => /^https?:\/\//.test(u || '') ? `<a class="src" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>` : '';
 const nf = (x, d = 0) => x == null || !Number.isFinite(x) ? 'sin dato' : x.toLocaleString('es-AR', {maximumFractionDigits: d, minimumFractionDigits: d});
-const money = (x, c) => x == null ? 'sin dato' : `${x < 0 ? '-' : ''}${c === 'USD' ? 'USD ' : '$ '}${nf(Math.abs(x), c === 'USD' ? 2 : 0)}`;
+const money = (x, c) => x == null ? 'sin dato' : `${x < 0 ? '-' : ''}${c === 'USD' ? 'USD\u00a0' : '$\u00a0'}${nf(Math.abs(x), c === 'USD' ? 2 : 0)}`;
 const MK = {AR: 'Argentina', US: 'Estados Unidos'};
 const ST = {CONFIRMADO: 'Dato confirmado', DECLARACION_PROVEEDOR: 'Lo dice el proveedor', ESTIMACION: 'Estimación', HIPOTESIS: 'Hipótesis', DESCONOCIDO: 'Desconocido'};
 const STC = {CONFIRMADO: 'e1', DECLARACION_PROVEEDOR: 'e2', ESTIMACION: 'e3', HIPOTESIS: 'e4', DESCONOCIDO: 'e5'};

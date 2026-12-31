@@ -3,7 +3,7 @@ from adi import profit
 from adi.db import ROOT
 
 CASE = dict(sale_price=40, product_cost=10, shipping_cost=4, payment_fee_pct=5, payment_fee_fixed=.3, tax_pct=3, return_rate=5,
-            return_shipping=4, product_recovered_pct=50, refund_rate=2, fixed_monthly=100, target_margin_pct=10, supplier_fee_pct=3)
+            return_shipping=4, product_recovered_pct=50, refund_rate=2, fixed_monthly=100, target_margin_pct=10, supplier_fee_pct=3, cac=6, orders_month=20)
 
 
 class PerOrder(unittest.TestCase):
@@ -22,6 +22,10 @@ class PerOrder(unittest.TestCase):
     def test_loss_has_no_cac_nor_break_even_orders(self):
         r = profit.per_order(sale_price=10, product_cost=20, fixed_monthly=5)
         self.assertEqual((r["max_cac"], r["break_even_orders"]), (0, None))
+
+    def test_net_and_roas(self):
+        r = profit.per_order(sale_price=100, product_cost=60, cac=10, fixed_monthly=200, orders_month=20, target_margin_pct=20)
+        self.assertEqual((r["contribution"], r["net_profit"], r["break_even_roas"], r["target_roas"]), (40, 20, 2.5, 5))
 
     def test_invalid(self):
         for kw in (dict(sale_price=-1), dict(sale_price=float("nan")), dict(return_rate=80, refund_rate=30)):
@@ -55,7 +59,7 @@ class Capital(unittest.TestCase):
 class Parity(unittest.TestCase):
     def test_js_matches_python(self):
         wc = [dict(orders=n, sale_price=40, supplier_cost=14, net_payout=36, payout_days=7, orders_per_day=q, **s)
-              for n in (5, 10, 20) for q in (1, 3, .5) for s in profit.SCENARIOS.values()]
+              for n in profit.SIZES for q in (1, 3, .5) for s in profit.SCENARIOS.values()]
         code = ("require(process.argv[1]);const [a,b]=JSON.parse(require('fs').readFileSync(0));"
                 "console.log(JSON.stringify([Calc.perOrder(a),b.map(Calc.workingCapital)]))")
         out = subprocess.run(["node", "-e", code, str(ROOT / "dashboard/calc.js")], input=json.dumps([CASE, wc]),

@@ -3,6 +3,7 @@
 Reglas de honestidad:
 - Un componente sin ningún dato vale 0 y se lista como faltante. Nunca se rellena con un promedio.
 - Evidencia floja (estimación, hipótesis) suma, pero paga penalización por calidad de datos.
+- Sin ningún dato de demanda no hay candidato ni descarte: queda como DATOS INSUFICIENTES.
 - APROBADO exige proveedor con condiciones verificadas (nivel 4). Leer su web da como máximo nivel 2.
 """
 import json
@@ -14,8 +15,11 @@ SOFTNESS = dict(CONFIRMADO=0, DECLARACION_PROVEEDOR=.1, ESTIMACION=.4, HIPOTESIS
 DATA_PENALTY_MAX = 10
 APPROVED_LEVEL = 4
 MIN_COVERAGE = 50
+PRICE_GAP = .85        # un equivalente por debajo de este porcentaje del precio de venta lo pone en duda
 NAMES = dict(sale_price="precio de venta", supplier_price="precio del proveedor", shipping_cost="costo de envío",
-             payment_fee_pct="comisión de cobro")
+             payment_fee_pct="comisión de cobro",
+             payment_fee_fixed="cargo fijo de cobro", store_fee_pct="comisión de la tienda", tax_pct="impuestos",
+             return_rate="devoluciones", refund_rate="reembolsos")
 
 
 def ramp(x, zero, one):
@@ -54,16 +58,18 @@ def param(cfg, market, key):
     return v.get("value"), v.get("status", "DESCONOCIDO")
 
 
+def to_market(f, cur, fx):
+    v = f.get("value_num")
+    return v if v is None or f.get("currency") == cur else None if not fx else (v * fx if cur == "ARS" else v / fx)
+
+
 def economics(facts, market, cfg):
     """Cuenta por pedido con los precios investigados y los parámetros del mercado."""
     cur = cfg[market]["currency"]
     fx = (cfg.get("fx_ars_usd") or {}).get("value")
-    missing, values = [], {}
+    missing, values, zeroed = [], {}, []
     for field in ("sale_price", "supplier_price", "shipping_cost"):
-        f = facts.get(field) or {}
-        v = f.get("value_num")
-        if v is not None and f.get("currency") != cur:
-            v = None if not fx else (v * fx if cur == "ARS" else v / fx)
+        v = to_market(facts.get(field) or {}, cur, fx)
         if v is None:
             missing.append(field)
         values[field] = v
@@ -74,12 +80,18 @@ def economics(facts, market, cfg):
         v, _ = param(cfg, market, k)
         if v is None and k == "payment_fee_pct":
             missing.append(k)
+        elif v is None:
+            zeroed.append(k)
         kw[k] = v or 0
     if missing:
         return dict(missing=missing, currency=cur)
-    r = profit.per_order(sale_price=values["sale_price"], product_cost=values["supplier_price"],
-                         shipping_cost=values["shipping_cost"], return_shipping=values["shipping_cost"], **kw)
-    r.update(currency=cur, missing=[], sale_price=values["sale_price"], product_cost=values["supplier_price"],
+    kw.update(product_cost=values["supplier_price"], shipping_cost=values["shipping_cost"],
+              return_shipping=values["shipping_cost"])
+    r = profit.per_order(sale_price=values["sale_price"], **kw)
+    low = to_market(facts.get("equivalent_price") or {}, cur, fx)
+    if low and low < values["sale_price"] * PRICE_GAP:
+        r["equivalente"] = dict(precio=low, contribution=profit.per_order(sale_price=low, **kw)["contribution"])
+    r.update(currency=cur, missing=[], zeroed=zeroed, sale_price=values["sale_price"], product_cost=values["supplier_price"],
              shipping_cost=values["shipping_cost"],
              contribution_usd=r["contribution"] if cur == "USD" else (r["contribution"] / fx if fx else None))
     return r
@@ -88,6 +100,7 @@ def economics(facts, market, cfg):
 def score_product(product, facts, supplier, sfacts, niche, signal, cfg):
     """product/supplier: filas; el resto, dicts de facts. Devuelve total, clasificación y detalle."""
     parts = {k: Signals() for k in WEIGHTS}
+    weights = weights_of(cfg)
     f, n, s = facts.get, niche.get, sfacts.get
 
     d = parts["demanda"]
@@ -147,16 +160,13 @@ def score_product(product, facts, supplier, sfacts, niche, signal, cfg):
     b.level("Posibilidad de marca", 60, f("branding"))
     b.level("Ampliación de catálogo", 40, n("expansion"))
 
-    detail, raw, coverage, softness, missing = {}, 0, 0, 0, []
-    for k, w in WEIGHTS.items():
+    detail, missing = {}, []
+    for k, w in weights.items():
         val, cov, soft = parts[k].result()
-        pts = w * (val or 0)
-        raw += pts
-        coverage += w * cov
-        softness += w * soft
         if val is None:
             missing.append(k)
-        detail[k] = dict(puntos=round(pts, 1), maximo=w, senales=parts[k].items)
+        detail[k] = dict(puntos=round(w * (val or 0), 1), maximo=round(w, 1), valor=val, cobertura=cov, blandura=soft,
+                         senales=parts[k].items)
 
     pen = []
     def penal(name, pts, why):
@@ -172,11 +182,6 @@ def score_product(product, facts, supplier, sfacts, niche, signal, cfg):
         l = (fact or {}).get("level")
         if l in table:
             penal(name, table[l], f"nivel {l} de 5")
-    data_pen = round(DATA_PENALTY_MAX * softness / 100, 1)
-    if data_pen:
-        penal("Falta de datos o evidencia floja", data_pen, f"cobertura de señales {coverage:.0f} %")
-    total = max(0, round(raw - sum(x["puntos"] for x in pen), 1))
-
     blockers = []
     if not supplier:
         blockers.append("el proveedor todavía no está cargado" if product["supplier_id"] else "no tiene proveedor identificado")
@@ -184,30 +189,61 @@ def score_product(product, facts, supplier, sfacts, niche, signal, cfg):
         blockers.append(f"el proveedor está en nivel {lvl} y hace falta nivel {APPROVED_LEVEL} (condiciones verificadas)")
     if eco["missing"]:
         blockers.append("no se puede calcular el margen: falta " + ", ".join(NAMES[m] for m in eco["missing"]))
+    elif eco["zeroed"]:
+        blockers.append("el margen está inflado, todavía no descuenta: " + ", ".join(NAMES[m] for m in eco["zeroed"]))
+    if "demanda" in missing:
+        blockers.append("no hay ningún dato de demanda")
     seen = (f("sale_price_observations") or {}).get("value_text") or ""
     thin_price = seen.count("(http") == 1
     if thin_price:
         penal("Precio de venta con una sola referencia", 3, "un solo comercio visto con ese precio")
-        total = max(0, round(total - 3, 1))
         blockers.append("el precio de venta sale de un solo comercio: hay que buscar más referencias")
+    rival = eco.get("equivalente")
+    if rival:
+        blockers.append(f"hay un equivalente a {eco['currency']} {rival['precio']:,.0f}: a ese precio la contribución sería "
+                        f"{eco['currency']} {rival['contribution']:,.0f}".replace(",", "."))
     losing = not eco["missing"] and eco["contribution"] <= 0
     if losing:
         blockers.append("pierde plata en cada pedido con los costos conocidos")
-    if losing:
+    rules = dict(pierde_plata=losing, sin_margen=bool(eco["missing"]), sin_demanda="demanda" in missing,
+                 sin_proveedor=not supplier, precio_dudoso=thin_price or bool(rival), bloqueado=bool(blockers),
+                 cobertura_minima=MIN_COVERAGE, penal_datos_max=DATA_PENALTY_MAX)
+    v = verdict(detail, pen, rules, weights)
+    fixed = list(pen)
+    if v["data"]:
+        penal("Falta de datos o evidencia floja", v["data"], f"cobertura de señales {v['coverage']:.0f} %")
+    return dict(total=v["total"], raw=round(v["raw"], 1), classification=v["cls"], coverage=round(v["coverage"], 1),
+                detail=dict(componentes=detail, penalizaciones=pen, fijas=fixed, reglas=rules, bloqueos=blockers,
+                            faltantes=missing, economia=eco))
+
+
+def weights_of(cfg):
+    """Pesos de config/parametros.json, o los del pedido original. Se llevan a una suma de 100."""
+    w = {**WEIGHTS, **(cfg.get("pesos") or {})}
+    if set(w) != set(WEIGHTS) or any(x < 0 for x in w.values()) or not sum(w.values()):
+        raise ValueError(f"pesos inválidos en config/parametros.json: {w}")
+    return {k: 100 * x / sum(w.values()) for k, x in w.items()}
+
+
+def verdict(comps, pens, rules, weights):
+    """Puntaje y clasificación a partir de los componentes. dashboard/calc.js la replica para probar otros pesos."""
+    raw = sum(w * (comps[k]["valor"] or 0) for k, w in weights.items())
+    coverage = sum(w * comps[k]["cobertura"] for k, w in weights.items())
+    data = round(rules["penal_datos_max"] * sum(w * comps[k]["blandura"] for k, w in weights.items()) / 100, 1)
+    total = max(0, round(raw - sum(x["puntos"] for x in pens) - data, 1))
+    if rules["pierde_plata"]:
         cls = "DESCARTADO"
-    elif coverage < MIN_COVERAGE or eco["missing"]:
+    elif coverage < rules["cobertura_minima"] or rules["sin_margen"] or rules["sin_demanda"]:
         cls = "DATOS INSUFICIENTES"      # no es malo: todavía no se puede juzgar
     elif total < 35:
         cls = "DESCARTADO"
-    elif total >= 70 and not blockers:
+    elif total >= 70 and not rules["bloqueado"]:
         cls = "APROBADO"
-    elif total >= 50 and supplier and not thin_price:
+    elif total >= 50 and not rules["sin_proveedor"] and not rules["precio_dudoso"]:
         cls = "CANDIDATO"
     else:
         cls = "EN OBSERVACION"
-    return dict(total=total, raw=round(raw, 1), classification=cls, coverage=round(coverage, 1),
-                detail=dict(componentes=detail, penalizaciones=pen, bloqueos=blockers, faltantes=missing,
-                            economia={k: x for k, x in eco.items()}))
+    return dict(total=total, raw=raw, coverage=coverage, data=data, cls=cls)
 
 
 def run(con, cfg):

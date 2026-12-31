@@ -1,5 +1,5 @@
 """Rentabilidad por pedido y capital de trabajo. dashboard/calc.js replica estas cuentas;
-tests/test_parity.py comprueba que las dos versiones den lo mismo."""
+tests/test_profit.py comprueba que las dos versiones den lo mismo."""
 import math
 
 DEFAULTS = dict(
@@ -7,7 +7,7 @@ DEFAULTS = dict(
     supplier_fee_pct=0, supplier_fee_fixed=0, store_fee_pct=0, payment_fee_pct=0, payment_fee_fixed=0,
     tax_pct=0, other_per_order=0,
     return_rate=0, return_shipping=0, product_recovered_pct=0, refund_rate=0,
-    fixed_monthly=0, target_margin_pct=0)
+    fixed_monthly=0, target_margin_pct=0, cac=0, orders_month=0)
 
 
 def per_order(**kw):
@@ -15,6 +15,8 @@ def per_order(**kw):
 
     return_rate: el cliente devuelve; se reintegra todo, se paga la vuelta y se recupera
       product_recovered_pct del costo. refund_rate: se reintegra sin recuperar nada (pérdida, contracargo).
+    cac: publicidad por pedido. orders_month: pedidos entre los que se reparten los costos fijos (0 = no repartir).
+    contribution no descuenta ninguno de los dos; net_profit descuenta ambos.
     En ambos casos se supone que las comisiones de cobro no se devuelven y el impuesto sobre la venta sí.
     """
     unknown = set(kw) - set(DEFAULTS)
@@ -41,13 +43,20 @@ def per_order(**kw):
     lost = pct("return_rate") + pct("refund_rate")
     a = (1 - pct("tax_pct")) * (1 - lost) - pct("store_fee_pct") - pct("payment_fee_pct")
     b = a * rev - contribution
+    target_cac = max(contribution - rev * pct("target_margin_pct"), 0)
+    fixed_share = p["fixed_monthly"] / p["orders_month"] if p["orders_month"] else 0
+    net = contribution - p["cac"] - fixed_share
     return dict(
         revenue=rev, gross_margin=gross, gross_margin_pct=100 * gross / rev if rev else None,
         supplier_fee=supplier_fee, store_fee=store_fee, payment_fee=payment_fee, tax=tax,
         returns=returns, refunds=refunds, other=p["other_per_order"],
         contribution=contribution, contribution_pct=100 * contribution / rev if rev else None,
         max_cac=max(contribution, 0),
-        target_cac=max(contribution - rev * pct("target_margin_pct"), 0),
+        target_cac=target_cac, fixed_share=fixed_share,
+        net_profit=net, net_margin_pct=100 * net / rev if rev else None,
+        # ROAS = venta / publicidad. Por debajo de break_even_roas cada venta paga pierde plata
+        break_even_roas=rev / contribution if contribution > 0 else None,
+        target_roas=rev / target_cac if target_cac > 0 else None,
         break_even_price=max(b / a - p["shipping_charged"], 0) if a > 0 else None,
         break_even_orders=(math.ceil(round(p["fixed_monthly"] / contribution, 9)) if contribution > 0 else None),
         monthly_profit_per_100=100 * contribution - p["fixed_monthly"])
@@ -93,6 +102,7 @@ def working_capital(orders, sale_price, supplier_cost, net_payout, payout_days, 
                 final_cash=cash, series=series)
 
 
+SIZES = (5, 10, 20, 50)
 SCENARIOS = {
     # Supuestos de simulación, no datos observados. Editables en el dashboard.
     "base": dict(cancel_pct=2, refund_pct=3),
@@ -101,6 +111,6 @@ SCENARIOS = {
 }
 
 
-def simulate(sale_price, supplier_cost, net_payout, payout_days, orders_per_day=1, sizes=(5, 10, 20)):
+def simulate(sale_price, supplier_cost, net_payout, payout_days, orders_per_day=1, sizes=SIZES):
     return {name: [working_capital(n, sale_price, supplier_cost, net_payout, payout_days, orders_per_day, **cfg)
                    for n in sizes] for name, cfg in SCENARIOS.items()}

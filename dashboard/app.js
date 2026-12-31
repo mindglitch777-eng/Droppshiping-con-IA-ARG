@@ -3,14 +3,14 @@ const $ = (s, r = document) => r.querySelector(s), main = $('#main');
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const link = (u, t) => /^https?:\/\//.test(u || '') ? `<a class="src" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>` : '';
 const nf = (x, d = 0) => x == null || !Number.isFinite(x) ? 'sin dato' : x.toLocaleString('es-AR', {maximumFractionDigits: d, minimumFractionDigits: d});
-const money = (x, c) => x == null ? 'sin dato' : `${x < 0 ? '-' : ''}${c === 'USD' ? 'USD ' : '$ '}${nf(Math.abs(x), c === 'USD' ? 2 : 0)}`;
+const money = (x, c) => x == null ? 'sin dato' : `${x < 0 ? '-' : ''}${c === 'USD' ? 'USD\u00a0' : '$\u00a0'}${nf(Math.abs(x), c === 'USD' ? 2 : 0)}`;
 const MK = {AR: 'Argentina', US: 'Estados Unidos'};
 const ST = {CONFIRMADO: 'Dato confirmado', DECLARACION_PROVEEDOR: 'Lo dice el proveedor', ESTIMACION: 'Estimación', HIPOTESIS: 'Hipótesis', DESCONOCIDO: 'Desconocido'};
 const STC = {CONFIRMADO: 'e1', DECLARACION_PROVEEDOR: 'e2', ESTIMACION: 'e3', HIPOTESIS: 'e4', DESCONOCIDO: 'e5'};
 const VL = ['', 'No investigado', 'Información encontrada', 'Información confirmada', 'Condiciones verificadas', 'Prueba operativa completada', 'Aprobado para evaluación comercial'];
 const CL = {APROBADO: ['good', '✓ Aprobado'], CANDIDATO: ['warn', '◐ Candidato'], 'EN OBSERVACION': ['neu', '○ En observación'], 'DATOS INSUFICIENTES': ['neu', '… Faltan datos'], DESCARTADO: ['bad', '✕ Descartado']};
 const COMP = {demanda: 'Demanda', viral: 'Potencial viral', rentabilidad: 'Rentabilidad', proveedor: 'Proveedor', competencia: 'Competencia', logistica: 'Logística', branding: 'Marca'};
-const F = {description: 'Descripción', problem: 'Problema que resuelve', sale_price: 'Precio de venta', supplier_price: 'Precio del proveedor', shipping_cost: 'Envío por pedido',
+const F = {description: 'Descripción', problem: 'Problema que resuelve', sale_price: 'Precio de venta', equivalent_price: 'Equivalente más barato', supplier_price: 'Precio del proveedor', shipping_cost: 'Envío por pedido',
   competitors: 'Competidores', demand: 'Demanda', trend: 'Tendencia', trends: 'Tendencias', interest_evidence: 'Evidencia de interés', visual_demo: 'Demostración visual', content_potential: 'Potencial de contenido',
   return_risk: 'Riesgo de devolución', branding: 'Marca propia', website: 'Sitio', warehouse_location: 'Depósito', categories: 'Categorías', catalog: 'Catálogo', costs: 'Costos', min_order: 'Pedido mínimo',
   subscription: 'Suscripción mensual', commissions: 'Comisiones', shipping: 'Envíos', processing_time: 'Procesamiento', delivery_time: 'Entrega', tracking: 'Tracking', packaging: 'Embalaje', white_label: 'Marca blanca',
@@ -28,6 +28,10 @@ const fv = (f, k) => !f || f.s === 'DESCONOCIDO' ? null : f.n != null ? (f.c ? m
 const tag = c => { const [k, t] = CL[c] || ['neu', 'Sin puntaje']; return `<span class="tag ${k}">${t}</span>`; };
 const median = a => { a = a.filter(Number.isFinite).sort((x, y) => x - y); return a.length ? (a[(a.length - 1) >> 1] + a[a.length >> 1]) / 2 : null; };
 const nicheName = (id, m) => (D.niches.find(n => n.id === id && n.market === m) || D.niches.find(n => n.id === id) || {}).name || id || 'Sin nicho';
+const applyWeights = () => { for (const p of D.products) { const s = p.score0; if (!s) continue; p.score = s; if (!UI.weights) continue;
+  const d = s.detail, v = Calc.verdict(d.componentes, d.fijas, d.reglas, UI.weights), sum = Object.values(UI.weights).reduce((a, b) => a + b, 0);
+  const comp = Object.fromEntries(Object.entries(d.componentes).map(([k, c]) => { const w = 100 * UI.weights[k] / sum; return [k, {...c, maximo: +w.toFixed(1), puntos: +(w * (c.valor || 0)).toFixed(1)}]; }));
+  p.score = {...s, total: v.total, raw: v.raw, coverage: v.coverage, classification: v.cls, detail: {...d, componentes: comp, penalizaciones: v.data ? [...d.fijas, {motivo: 'Falta de datos o evidencia floja', puntos: v.data, porque: `cobertura de señales ${nf(v.coverage)} %`}] : d.fijas}}; } };
 const ranked = () => D.products.filter(p => p.score).sort((a, b) => b.score.total - a.score.total);
 const eco = p => p.score?.detail.economia;
 const SOFT = e => ['ESTIMACION', 'HIPOTESIS'].includes(e.evidence);
@@ -51,15 +55,24 @@ function evidence() {
   <div class="seg" role="img" aria-label="${ks.map(k => `${ST[k]}: ${n[k]}`).join(', ')}">${ks.map(k => `<i style="flex:${n[k]};background:var(--${STC[k]})" title="${ST[k]}: ${n[k]}"></i>`).join('')}</div>
   <ul class="key">${ks.map(k => `<li><i style="background:var(--${STC[k]})"></i>${ST[k]}: <b>${nf(n[k])}</b> (${nf(100 * n[k] / total)} %)</li>`).join('')}</ul>`;
 }
+// Junta por motivo lo que frena a cada producto (pendientes) y lo que le resta puntos (riesgos)
+const tally = (rows, key) => { const m = new Map(); for (const [p, x] of rows) { const t = key(x); m.set(t, [...(m.get(t) || []), p]); } return [...m].sort((a, b) => b[1].length - a[1].length); };
+function pending() {
+  const l = ranked().filter(p => p.score.classification !== 'DESCARTADO'); if (!l.length) return '';
+  const item = ([t, ps]) => `<li><details><summary>${esc(t[0].toUpperCase() + t.slice(1))}: ${ps.length}</summary>${ps.slice(0, 40).map(p => `<a href="#${esc(p.id)}">${esc(p.name)}</a>`).join('<br>')}</details></li>`;
+  const todo = tally(l.flatMap(p => p.score.detail.bloqueos.map(b => [p, b])), b => b), risk = tally(l.flatMap(p => p.score.detail.penalizaciones.map(x => [p, x])), x => x.motivo);
+  return `<h2>Riesgos y pendientes</h2><p class="mute">Cantidad de productos no descartados en cada caso.</p><div class="two"><section><h3>Qué falta investigar</h3><ul>${todo.map(item).join('') || '<li>Nada pendiente</li>'}</ul></section><section><h3>Riesgos detectados</h3><ul>${risk.map(item).join('') || '<li>Ninguno</li>'}</ul></section></div>`;
+}
 const V = {};
 V.overview = () => {
   const r = ranked(), top = r[0], cnt = c => r.filter(p => p.score.classification === c).length;
   const bad = D.issues.filter(i => i.severity === 'error');
-  main.innerHTML = `<h1>${top && top.score.classification !== 'DATOS INSUFICIENTES' ? (D.headline ? esc(D.headline) : `${esc(top.name)} encabeza el ranking con ${nf(top.score.total, 1)} puntos`) : 'La investigación está en curso'}</h1>
+  main.innerHTML = `<h1>${top && top.score.classification !== 'DATOS INSUFICIENTES' ? (D.headline ? esc(D.headline) : cnt('APROBADO') ? `${esc(top.name)} encabeza el ranking con ${nf(top.score.total, 1)} puntos` : 'Todavía no hay un producto para elegir') : 'La investigación está en curso'}</h1>
   <p class="lead">${top ? `${cnt('APROBADO') ? `${cnt('APROBADO')} productos aprobados.` : 'Ningún producto está aprobado todavía: para eso hay que verificar condiciones directamente con el proveedor.'}` : 'El panel se llena solo a medida que entran datos con fuente. Nada de lo que ves acá es de ejemplo.'}</p>
   <div class="figs">${[[D.products.length, 'productos investigados'], [D.suppliers.length, 'proveedores'], [new Set(D.niches.map(n => n.id)).size, 'nichos'], [D.videos.length, 'videos analizados'], [cnt('CANDIDATO') + cnt('APROBADO'), 'candidatos o aprobados']].map(([n, t]) => `<div><b>${nf(n)}</b><span>${t}</span></div>`).join('')}</div>
   <div class="two"><section>${r.length ? `<h2>Los diez mejores puntajes</h2>${bars(r.slice(0, 10).map(p => ({t: `${p.name} (${p.market === 'AR' ? 'Argentina' : 'EE. UU.'})`, n: p.score.total, shown: nf(p.score.total, 1), href: '#' + p.id})), 100)}` : none('productos')}</section>
-  <section>${evidence()}${D.issues.length ? `<details><summary>${nf(D.issues.length)} observaciones de calidad de datos${bad.length ? `, ${bad.length} registros rechazados` : ''}</summary><ul>${D.issues.slice(0, 100).map(i => `<li><small>${esc(i.entity)}: ${esc(i.message)}</small></li>`).join('')}</ul></details>` : ''}</section></div>`;
+  <section>${evidence()}${D.issues.length ? `<details><summary>${nf(D.issues.length)} observaciones de calidad de datos${bad.length ? `, ${bad.length} registros rechazados` : ''}</summary><ul>${D.issues.slice(0, 100).map(i => `<li><small>${esc(i.entity)}: ${esc(i.message)}</small></li>`).join('')}</ul></details>` : ''}</section></div>
+  ${pending()}`;
 };
 V.markets = () => {
   const row = (t, fn) => [t, ...['AR', 'US'].map(m => { const x = fn(m); return x == null ? '<span class="mute">sin dato</span>' : esc(x); })];
@@ -167,7 +180,7 @@ V.content = () => {
 };
 const breakdown = (r, c) => [['Venta', r.revenue], ['Producto', -(r.product_cost ?? 0)], ['Envío', -(r.shipping_cost ?? 0)], ['Margen bruto', r.gross_margin, 1], ['Comisión del proveedor', -r.supplier_fee], ['Comisión de la tienda', -r.store_fee], ['Comisión de cobro', -r.payment_fee], ['Impuestos', -r.tax], ['Devoluciones esperadas', -r.returns], ['Reembolsos esperados', -r.refunds], ['Otros', -r.other], ['Te queda por pedido', r.contribution, 1]]
   .filter(x => x[2] || Math.abs(x[1]) > 1e-9).map(([t, n, b]) => b ? [`<b>${t}</b>`, `<b>${money(n, c)}</b>`] : [t, money(n, c)]);
-const CF = [['sale_price', 'Precio de venta'], ['shipping_charged', 'Envío que paga el cliente'], ['product_cost', 'Costo del producto'], ['shipping_cost', 'Envío que pagás'], ['supplier_fee_pct', 'Comisión del proveedor (%)'], ['store_fee_pct', 'Comisión de la tienda (%)'], ['payment_fee_pct', 'Comisión de cobro (%)'], ['payment_fee_fixed', 'Comisión fija de cobro'], ['tax_pct', 'Impuestos sobre la venta (%)'], ['other_per_order', 'Otros gastos por pedido'], ['return_rate', 'Devoluciones (%)'], ['return_shipping', 'Costo de envío de vuelta'], ['product_recovered_pct', 'Costo recuperado al devolver (%)'], ['refund_rate', 'Reembolsos sin devolución (%)'], ['fixed_monthly', 'Costos fijos por mes'], ['target_margin_pct', 'Ganancia que querés (%)']];
+const CF = [['sale_price', 'Precio de venta'], ['shipping_charged', 'Envío que paga el cliente'], ['product_cost', 'Costo del producto'], ['shipping_cost', 'Envío que pagás'], ['supplier_fee_pct', 'Comisión del proveedor (%)'], ['store_fee_pct', 'Comisión de la tienda (%)'], ['payment_fee_pct', 'Comisión de cobro (%)'], ['payment_fee_fixed', 'Comisión fija de cobro'], ['tax_pct', 'Impuestos sobre la venta (%)'], ['other_per_order', 'Otros gastos por pedido'], ['return_rate', 'Devoluciones (%)'], ['return_shipping', 'Costo de envío de vuelta'], ['product_recovered_pct', 'Costo recuperado al devolver (%)'], ['refund_rate', 'Reembolsos sin devolución (%)'], ['fixed_monthly', 'Costos fijos por mes'], ['target_margin_pct', 'Ganancia que querés (%)'], ['cac', 'Publicidad por pedido'], ['orders_month', 'Pedidos por mes, para repartir los fijos']];
 const WF = [['payout_days', 'Días hasta que acredita la pasarela'], ['orders_per_day', 'Pedidos por día']];
 function preset(id) {
   const p = D.products.find(x => x.id === id), m = p?.market || UI.c_market || 'AR', c = D.config[m], e = p && eco(p), g = k => c[k]?.value ?? 0;
@@ -191,11 +204,11 @@ V.profitability = () => {
       if (!r.revenue) { res.innerHTML = '<div class="panel"><p>Cargá un precio de venta para ver la cuenta.</p></div>'; wc.innerHTML = ''; return; }
       const miss = ['payment_fee_pct', 'tax_pct', 'payout_days'].filter(k => D.config[UI.c_market][k].value == null && !i[k]);
       res.innerHTML = `<div class="panel first"><p>Te queda por pedido</p><p class="big ${r.contribution > 0 ? 'good' : 'bad'}">${money(r.contribution, c)}</p><p>${nf(r.contribution_pct, 1)} % de la venta. ${r.contribution > 0 ? `Es también lo máximo que podrías gastar para conseguir un cliente sin perder.${i.target_margin_pct ? ` Para ganar ${nf(i.target_margin_pct)} %, el tope baja a ${money(r.target_cac, c)}.` : ''}` : 'Con estos números perdés plata en cada venta.'}</p>${miss.length ? `<p class="warn">Falta el dato investigado de: ${miss.map(k => ({payment_fee_pct: 'comisión de cobro', tax_pct: 'impuestos', payout_days: 'plazo de acreditación'}[k])).join(', ')}. Está en cero.</p>` : ''}</div>
-      ${tableOf([['Concepto'], ['Importe', 'num']], [...breakdown(r, c), ['Precio mínimo para no perder', r.break_even_price == null ? 'imposible' : money(r.break_even_price, c)], ['Pedidos por mes para cubrir fijos', r.break_even_orders ?? 'nunca'], ['Ganancia con 100 pedidos por mes', money(r.monthly_profit_per_100, c)]], '')}`;
+      ${tableOf([['Concepto'], ['Importe', 'num']], [...breakdown(r, c), ['ROAS mínimo para no perder', r.break_even_roas == null ? 'imposible' : nf(r.break_even_roas, 2)], ...(i.target_margin_pct ? [['ROAS para el margen buscado', r.target_roas == null ? 'imposible' : nf(r.target_roas, 2)]] : []), ...(r.fixed_share ? [['Costos fijos por pedido', money(-r.fixed_share, c)]] : []), ...(i.cac ? [['Publicidad por pedido', money(-i.cac, c)]] : []), [i.cac && r.fixed_share ? '<b>Ganancia neta estimada</b>' : `<b>Ganancia neta estimada</b><br><small>Falta cargar ${[!i.cac && 'publicidad', !r.fixed_share && 'pedidos por mes'].filter(Boolean).join(' y ')}</small>`, `<b>${money(r.net_profit, c)} (${nf(r.net_margin_pct, 1)} %)</b>`], ['Precio mínimo para no perder', r.break_even_price == null ? 'imposible' : money(r.break_even_price, c)], ['Pedidos por mes para cubrir fijos', r.break_even_orders ?? 'nunca'], ['Ganancia con 100 pedidos por mes', money(r.monthly_profit_per_100, c)]], '')}`;
       const sc = i.product_cost * (1 + i.supplier_fee_pct / 100) + i.shipping_cost, np = r.revenue - r.store_fee - r.payment_fee - r.tax;
       const names = {base: 'Normal', demora: 'Acredita 14 días tarde', estres: 'Todo sale mal'}, base = {sale_price: r.revenue, supplier_cost: sc, net_payout: np, payout_days: i.payout_days, orders_per_day: i.orders_per_day};
       const run = (s, orders) => Calc.workingCapital({...base, orders, ...D.scenarios[s]}), S = Object.keys(D.scenarios);
-      wc.innerHTML = tableOf([['Escenario'], ['5 pedidos', 'num'], ['10 pedidos', 'num'], ['20 pedidos', 'num']], S.map(s => [names[s] || s, ...[5, 10, 20].map(n => money(run(s, n).capital_needed, c))]), '') +
+      wc.innerHTML = tableOf([['Pedidos'], ...S.map(s => [names[s] || s, 'num'])], D.sizes.map(n => [n, ...S.map(s => money(run(s, n).capital_needed, c))]), '') +
         `<p class="mute" style="margin-top:10px">Supuestos de la simulación: ${S.map(s => { const x = D.scenarios[s]; return `${names[s] || s}: ${x.cancel_pct} % de cancelaciones y ${x.refund_pct} % de reembolsos${x.reserve_pct ? `, ${x.reserve_pct} % retenido 90 días` : ''}`; }).join('. ')}.</p><h3>Tu caja con 20 pedidos</h3><div id="chart"></div>`;
       chart($('#chart'), [['Normal', run('base', 20).series, '--slate'], ['Todo sale mal', run('estres', 20).series, '--red']], c);
     } catch (e) { res.innerHTML = `<div class="panel"><p class="bad">${esc(e.message)}</p></div>`; wc.innerHTML = ''; } };
@@ -217,8 +230,13 @@ V.opportunities = () => {
   const cnt = c => r.filter(p => p.score.classification === c).length;
   main.innerHTML = `<h1>Ranking de oportunidades</h1><p class="lead">Aprobado exige proveedor con condiciones verificadas, margen calculado y 70 puntos o más.</p>
   <div class="figs">${Object.keys(CL).map(c => `<div><b>${cnt(c)}</b><span class="${CL[c][0]}">${CL[c][1]}</span></div>`).join('')}</div><div class="filters">${selectEl('o_market', 'Mercado', markets)}</div><div id="out"></div>
-  <h2>Cómo se puntúa</h2>${bars(Object.entries(D.weights).map(([k, n]) => ({t: COMP[k], n, shown: `${n} puntos`})), 20)}<p>Después se resta por riesgo logístico, dependencia de un solo proveedor, saturación, devoluciones y datos flojos o faltantes.</p>
+  <h2>Cómo se puntúa</h2><p>Cambiá los pesos para ver cómo se mueve el ranking. Se guardan solo en este navegador y se llevan a una suma de 100.</p>
+  <div class="filters">${Object.entries(UI.weights || D.weights).map(([k, n]) => `<label>${COMP[k]}<input type="number" min="0" step="1" id="w_${k}" value="${+n.toFixed(1)}"></label>`).join('')}</div><p><button class="alt" id="w_reset">Volver a los pesos originales</button> <span id="w_msg" class="mute"></span></p><p>Después se resta por riesgo logístico, dependencia de un solo proveedor, saturación, devoluciones y datos flojos o faltantes.</p>
   ${D.brands.length ? `<h2>Propuestas de marca</h2>${D.brands.map(b => `<details open><summary>${esc(b.nombre)}</summary><p>${esc(b.posicionamiento)}</p>${tableOf([['Aspecto'], ['Propuesta']], Object.entries(b).filter(([k]) => !['nombre', 'posicionamiento'].includes(k)).map(([k, v]) => [esc(label(k)), esc(Array.isArray(v) ? v.join('; ') : v)]), 'facts')}</details>`).join('')}` : ''}`;
+  for (const k in D.weights) $('#w_' + k).addEventListener('change', () => { const w = Object.fromEntries(Object.keys(D.weights).map(x => [x, +$('#w_' + x).value]));
+    if (!Object.values(w).every(x => x >= 0) || !Object.values(w).some(x => x > 0)) { $('#w_msg').textContent = 'Los pesos no pueden ser negativos ni todos cero.'; return; }
+    UI.weights = w; save(); applyWeights(); V.opportunities(); $('#w_' + k).focus(); });
+  $('#w_reset').addEventListener('click', () => { delete UI.weights; save(); applyWeights(); V.opportunities(); });
   wire(['o_market'], () => productRows(r.filter(p => !UI.o_market || p.market === UI.o_market), $('#out')));
 };
 function md(src) {
@@ -251,7 +269,10 @@ function route() {
   const nav = $('#nav'), on = $('[aria-current]', nav); nav.scrollLeft = on.offsetLeft - nav.clientWidth / 2 + on.clientWidth / 2; scrollTo(0, 0);
 }
 fetch('data.json').then(r => { if (!r.ok) throw Error('HTTP ' + r.status); return r.json(); }).then(d => {
-  D = d; addEventListener('hashchange', route); route();
+  D = d; if (UI.calc) for (const [k] of [...CF, ...WF]) UI.calc[k] ??= k === 'orders_per_day' ? 1 : 0;
+  for (const p of D.products) p.score0 = p.score;
+  const okW = w => w && Object.keys(D.weights).every(k => w[k] >= 0) && Object.values(w).some(x => x > 0); if (!okW(UI.weights)) delete UI.weights;
+  applyWeights(); addEventListener('hashchange', route); route();
   $('#foot').textContent = `Actualizado: ${new Date(D.generated).toLocaleString('es-AR', {dateStyle: 'long', timeStyle: 'short', hour12: false})} h. Cada dato lleva su estado y su fuente. Este panel no compra, publica ni acepta pedidos.`;
 }).catch(e => { main.innerHTML = `<h1>No se pudieron cargar los datos</h1><p>${esc(e.message)}. Si lo abriste como archivo suelto, usá <code>python3 -m adi dashboard</code>.</p>`; });
 }

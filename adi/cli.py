@@ -4,7 +4,7 @@ import datetime as dt
 import json
 import sys
 
-from . import automations, db, export, reports, scoring
+from . import automations, db, export, fuentes, reports, respaldo, scoring
 from .importer import Importer
 
 
@@ -32,10 +32,33 @@ def main(argv=None):
     sub.add_parser("ideas", help="completa borradores de ideas de video hasta 20 por producto")
     b = sub.add_parser("exportar", help="paquete estático del panel y CSV")
     b.add_argument("--out", default=str(db.ROOT / "dist"))
+    c = sub.add_parser("recolectar", help="consulta las APIs configuradas y guarda la respuesta en data/crudo/")
+    c.add_argument("--fuente", choices=sorted(fuentes.TODAS), action="append", help="se puede repetir; sin esto, todas")
+    c.add_argument("--busquedas", default=str(db.ROOT / "config" / "busquedas.json"))
+    sub.add_parser("fuentes", help="muestra qué fuentes responden desde esta máquina y qué claves faltan")
+    y = sub.add_parser("youtube", help="suma a videos.jsonl un archivo de YouTube bajado en otro lado (GitHub Actions)")
+    y.add_argument("archivo")
+    q = sub.add_parser("recuperar", help="rehace los .jsonl a partir de un data.json exportado")
+    q.add_argument("archivo")
+    q.add_argument("--out", default=str(db.ROOT / "data"))
     a = ap.parse_args(argv)
     if a.cmd == "dashboard":
         from .server import serve
         return serve(a.port, a.db, a.data)
+    if a.cmd == "recolectar":
+        res = fuentes.recolectar(a.fuente, json.loads(open(a.busquedas, encoding="utf-8").read()), a.data)
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+        return 0 if any(r["estado"] == "ok" for r in res.values()) else 1
+    if a.cmd == "fuentes":
+        for name, state in fuentes.diagnostico().items():
+            print(f"{name:<14} {state}")
+        return 0
+    if a.cmd == "youtube":
+        print(json.dumps(fuentes.youtube.incorporar(a.archivo, a.data, dt.date.today()), ensure_ascii=False, indent=1))
+        return 0
+    if a.cmd == "recuperar":
+        print(json.dumps(respaldo.restore(a.archivo, a.out), ensure_ascii=False, indent=1))
+        return 0
     con = db.connect(a.db)
     show = lambda x: print(json.dumps(x, ensure_ascii=False, indent=1))
     if a.cmd == "actualizar":

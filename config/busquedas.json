@@ -1,0 +1,22 @@
+{
+  "_nota": "Qué consulta `recolectar`. Cada término de YouTube gasta 1 de las 100 búsquedas diarias.",
+  "youtube": {
+    "dias": 90,
+    "por_busqueda": 25,
+    "terminos": {
+      "AR": ["organizador de cocina", "accesorios para mascotas", "accesorios para auto", "gadgets de cocina", "organizacion del hogar", "accesorios de escritorio", "accesorios de viaje", "jardineria en casa"],
+      "US": ["kitchen organizer", "pet gadgets", "car accessories", "kitchen gadgets", "home organization", "desk setup accessories", "travel gadgets", "gardening tools"]
+    }
+  },
+  "mercadolibre": {
+    "_nota": "Ids de categoría de Mercado Libre (MLA…). Vacío: solo tendencias generales del sitio.",
+    "categorias": []
+  },
+  "wikipedia": {
+    "meses": 36,
+    "articulos": {
+      "es": ["Perro", "Gato", "Jardinería", "Camping", "Mate (infusión)"],
+      "en": ["Dog", "Cat", "Gardening", "Camping", "Home improvement"]
+    }
+  }
+}

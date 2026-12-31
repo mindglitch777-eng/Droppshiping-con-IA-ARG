@@ -25,6 +25,8 @@ Formato: JSONL UTF-8, un objeto por línea. Informes en Markdown, en español.
 
 Agregar campos está bien; renombrarlos no.
 
+Los videos que vienen de la API de YouTube llevan `origin: "youtube_api"` y `accessed`. También se lee `youtube/videos_descubrimiento.jsonl`; los marcados `contenido_india: true` no entran al panel. A los 30 días el importador oculta sus vistas hasta volver a consultarlas.
+
 ## v1.1: agregado opcional para que el scoring sea calculable (frente Sistema)
 Lo de arriba sigue igual. Son campos extra DENTRO del mismo objeto {"value":…}. Si no hay evidencia, no lo pongas: el sistema lo cuenta como dato faltante.
 - "level": entero 1 a 5 = cuánto hay de lo que nombra el campo (5 = muchísimo), siempre apoyado en lo que dice value/note.
@@ -36,5 +38,6 @@ Lo de arriba sigue igual. Son campos extra DENTRO del mismo objeto {"value":…}
 - suppliers.min_order: value numérico en unidades si se sabe (1 = desde una unidad).
 - suppliers.subscription: value numérico MENSUAL con "currency" y, si hay plan gratis útil, 0.
 - products.shipping_cost: lo que cuesta mandar UN pedido al cliente, en la moneda del mercado. Si el precio al público ya incluye envío, decilo en note.
+- products: "equivalent_price" opcional, con moneda: el equivalente más barato visto. Si está 15 % o más por debajo de sale_price, el producto no puede ser candidato hasta aclararlo.
 - products: "weight_g" opcional, y "supplier_ids_alt" (lista de ids) si hay proveedor alternativo; baja la penalización por dependencia.
 - Comisiones de cobro, tienda e impuestos: en el informe de cada mercado, con fuente. De ahí se cargan en la calculadora.

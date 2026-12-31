@@ -1,8 +1,8 @@
-// Misma cuenta que adi/profit.py. Si cambiás una, cambiá la otra: tests/test_parity.py las compara.
+// Misma cuenta que adi/profit.py. Si cambiás una, cambiá la otra: tests/test_profit.py y tests/test_system.py las compara.
 {
 const D = {sale_price:0,shipping_charged:0,product_cost:0,shipping_cost:0,supplier_fee_pct:0,supplier_fee_fixed:0,
   store_fee_pct:0,payment_fee_pct:0,payment_fee_fixed:0,tax_pct:0,other_per_order:0,return_rate:0,return_shipping:0,
-  product_recovered_pct:0,refund_rate:0,fixed_monthly:0,target_margin_pct:0};
+  product_recovered_pct:0,refund_rate:0,fixed_monthly:0,target_margin_pct:0,cac:0,orders_month:0};
 const up = x => Math.ceil(+x.toFixed(9));
 function perOrder(input) {
   const p = {...D, ...input}, f = k => p[k] / 100;
@@ -17,9 +17,12 @@ function perOrder(input) {
   const contribution = gross - supplier_fee - store_fee - payment_fee - tax - returns - refunds - p.other_per_order;
   const a = (1 - f('tax_pct')) * (1 - f('return_rate') - f('refund_rate')) - f('store_fee_pct') - f('payment_fee_pct');
   const b = a * rev - contribution;
+  const target_cac = Math.max(contribution - rev*f('target_margin_pct'),0), fixed_share = p.orders_month ? p.fixed_monthly/p.orders_month : 0;
+  const net = contribution - p.cac - fixed_share;
   return {revenue:rev, gross_margin:gross, gross_margin_pct: rev ? 100*gross/rev : null, supplier_fee, store_fee, payment_fee, tax,
     returns, refunds, other:p.other_per_order, contribution, contribution_pct: rev ? 100*contribution/rev : null,
-    max_cac:Math.max(contribution,0), target_cac:Math.max(contribution - rev*f('target_margin_pct'),0),
+    max_cac:Math.max(contribution,0), target_cac, fixed_share, net_profit:net, net_margin_pct: rev ? 100*net/rev : null,
+    break_even_roas: contribution > 0 ? rev/contribution : null, target_roas: target_cac > 0 ? rev/target_cac : null,
     break_even_price: a > 0 ? Math.max(b/a - p.shipping_charged,0) : null,
     break_even_orders: contribution > 0 ? up(p.fixed_monthly/contribution) : null,
     monthly_profit_per_100: 100*contribution - p.fixed_monthly};
@@ -46,5 +49,21 @@ function workingCapital(o) {
   const i = series.findIndex(([d], j) => d >= low_day && series.slice(j).every(x => x[1] >= -1e-9));
   return {orders, capital_needed:-low, peak_day:low_day, recovered_day: i < 0 ? null : series[i][0], final_cash:cash, series};
 }
-globalThis.Calc = {perOrder, workingCapital};
+// Misma regla que verdict() en adi/scoring.py, para probar otros pesos sin recalcular la base
+function verdict(comps, pens, rules, weights) {
+  const sum = Object.values(weights).reduce((a, b) => a + b, 0);
+  if (!(sum > 0) || Object.values(weights).some(w => !(w >= 0))) throw Error('Los pesos deben ser positivos y sumar más de 0');
+  let raw = 0, coverage = 0, soft = 0;
+  for (const k in weights) { const w = 100 * weights[k] / sum, c = comps[k]; raw += w*(c.valor || 0); coverage += w*c.cobertura; soft += w*c.blandura; }
+  const data = +(rules.penal_datos_max * soft / 100).toFixed(1);
+  const total = Math.max(0, +(raw - pens.reduce((a, x) => a + x.puntos, 0) - data).toFixed(1));
+  let cls = 'EN OBSERVACION';
+  if (rules.pierde_plata) cls = 'DESCARTADO';
+  else if (coverage < rules.cobertura_minima || rules.sin_margen || rules.sin_demanda) cls = 'DATOS INSUFICIENTES';
+  else if (total < 35) cls = 'DESCARTADO';
+  else if (total >= 70 && !rules.bloqueado) cls = 'APROBADO';
+  else if (total >= 50 && !rules.sin_proveedor && !rules.precio_dudoso) cls = 'CANDIDATO';
+  return {total, raw, coverage, data, cls};
+}
+globalThis.Calc = {perOrder, workingCapital, verdict};
 }

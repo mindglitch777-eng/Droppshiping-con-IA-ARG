@@ -1,5 +1,14 @@
 {
   "_nota": "Comisiones, impuestos y supuestos por mercado. Cada valor lleva estado y fuente. null = todavía no se sabe: el sistema no calcula rentabilidad si falta la comisión de cobro.",
+  "pesos": {
+    "demanda": 20,
+    "viral": 20,
+    "rentabilidad": 20,
+    "proveedor": 15,
+    "competencia": 10,
+    "logistica": 10,
+    "branding": 5
+  },
   "fx_ars_usd": {
     "value": 1655,
     "status": "CONFIRMADO",
@@ -65,30 +74,45 @@
   },
   "US": {
     "currency": "USD",
-    "channel": null,
+    "channel": "Shopify Basic con cobro por PayPal desde Argentina (Shopify Payments no admite Argentina)",
     "payment_fee_pct": {
-      "value": null,
-      "status": "DESCONOCIDO"
+      "value": 8.9,
+      "status": "ESTIMACION",
+      "source_url": "https://www.paypal.com/ar/webapps/mpp/merchant-fees",
+      "accessed": "2026-12-31",
+      "note": "5,40 % por venta a comprador del exterior más 3,50 % por retirar a un banco de EE. UU. Suma simple, algo conservadora"
     },
     "payment_fee_fixed": {
-      "value": null,
-      "status": "DESCONOCIDO"
+      "value": 0.3,
+      "status": "DECLARACION_PROVEEDOR",
+      "source_url": "https://www.paypal.com/ar/webapps/mpp/merchant-fees",
+      "accessed": "2026-12-31",
+      "note": "Por transacción en USD. Contracargo: USD 10"
     },
     "store_fee_pct": {
-      "value": null,
-      "status": "DESCONOCIDO"
+      "value": 2,
+      "status": "DECLARACION_PROVEEDOR",
+      "source_url": "https://www.shopify.com/pricing?section=1",
+      "accessed": "2026-12-31",
+      "note": "Recargo de Shopify Basic por usar un cobro externo"
     },
     "tax_pct": {
-      "value": null,
-      "status": "DESCONOCIDO"
+      "value": 0,
+      "status": "ESTIMACION",
+      "source_url": "https://taxcloud.com/blog/sales-tax-nexus-by-state/",
+      "accessed": "2026-12-31",
+      "note": "Por lo general el impuesto a las ventas obliga recién desde USD 100.000 por estado, y en varios también desde 200 operaciones. No incluye impuesto a las ganancias. Validar con contador"
     },
     "payout_days": {
       "value": null,
       "status": "DESCONOCIDO"
     },
     "fixed_monthly": {
-      "value": null,
-      "status": "DESCONOCIDO"
+      "value": 39,
+      "status": "DECLARACION_PROVEEDOR",
+      "source_url": "https://www.shopify.com/pricing?section=1",
+      "accessed": "2026-12-31",
+      "note": "Shopify Basic mes a mes; USD 29 pagando el año"
     },
     "return_rate": {
       "value": 6,

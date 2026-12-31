@@ -1,0 +1,35 @@
+# Consulta las fuentes una vez por semana y guarda el resultado como archivo descargable de la corrida.
+# En un repositorio público cualquiera podría bajar esos archivos, así que ahí no recolecta nada.
+name: Recolectar datos
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 12 * * 1"   # lunes 9:00 de Argentina
+permissions:
+  contents: read
+jobs:
+  recolectar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+      ML_ACCESS_TOKEN: ${{ secrets.ML_ACCESS_TOKEN }}
+    steps:
+      - id: repo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          privado=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)
+          echo "privado=$privado" >> "$GITHUB_OUTPUT"
+          [ "$privado" = true ] || echo "::warning::El repositorio es público: no se recolecta para no publicar la investigación."
+      - if: steps.repo.outputs.privado == 'true'
+        uses: actions/checkout@v4
+      - if: steps.repo.outputs.privado == 'true'
+        run: python3 -m adi fuentes && python3 -m adi recolectar
+      - if: always() && steps.repo.outputs.privado == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: datos-crudos
+          path: data/crudo/
+          retention-days: 29   # YouTube no permite guardar estadísticas más de 30 días
+          if-no-files-found: warn
